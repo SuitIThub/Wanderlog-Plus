@@ -3,6 +3,10 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.87.0
+
+- **Aktuelle KI-Modelle (Server):** Gemini 2.5 Flash gibt es bei OpenRouter nicht mehr. Reels und Videos laufen jetzt auf Gemini 3.8 Flash (`WLP_AI_MODEL`, Standard `google/gemini-3.8-flash`). Das Textmodell hat jetzt die korrekte OpenRouter-ID `anthropic/claude-sonnet-5.5` (`WLP_TEXT_MODEL`).
+
 ## 0.86.0
 
 - **Updates kommen über den Browser:** „Herunterladen“ im Update-Dialog öffnet die neue Version im Browser. Nach dem Download tippst du auf die Benachrichtigung und installierst wie gewohnt. Die App installiert selbst nichts mehr und braucht deshalb keine Berechtigung mehr, andere Apps zu installieren. Diese Berechtigung war ein Grund, warum Google Play Protect die App als potenziell schädlich markiert hat. Beim ersten Mal fragt Android, ob der Browser Apps installieren darf.
