@@ -3,6 +3,10 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.88.0
+
+- **Reel-Import erneut versuchen:** Schlägt die Auswertung eines Reels oder Posts fehl, gibt es in der Auswertung und in der Liste „Reels auswerten“ den Button „Erneut versuchen“. Er startet eine neue Auswertung mit demselben Link. Ein hochgeladenes Video hebt der Server nicht auf; in dem Fall steht dort, dass man es noch einmal an die App teilen soll.
+
 ## 0.87.0
 
 - **Aktuelle KI-Modelle (Server):** Gemini 2.5 Flash gibt es bei OpenRouter nicht mehr. Reels und Videos laufen jetzt auf Gemini 3.8 Flash (`WLP_AI_MODEL`, Standard `google/gemini-3.8-flash`). Das Textmodell hat jetzt die korrekte OpenRouter-ID `anthropic/claude-sonnet-5.5` (`WLP_TEXT_MODEL`).

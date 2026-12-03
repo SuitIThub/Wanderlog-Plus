@@ -59,7 +59,10 @@ fun worthTone(w: Worth) = when (w) {
     Worth.SKIP -> BadgeTone.Warning
 }
 
-/** Mehr → "Reels (KI)": paste a link to start, and earlier analyses. Tags `reel-link`, `reel-start`, `reel-job-<id>`. */
+/**
+ * Mehr → "Reels (KI)": paste a link to start, and earlier analyses.
+ * Tags `reel-link`, `reel-start`, `reel-job-<id>`, `reel-retry-<id>`.
+ */
 @Composable
 fun ReelsScreen(
     jobs: List<AiJobInfo>,
@@ -68,6 +71,8 @@ fun ReelsScreen(
     onOpen: (jobId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** "Erneut versuchen" on a failed analysis from a link; null hides it. */
+    onRetry: ((AiJobInfo) -> Unit)? = null,
 ) {
     var link by rememberSaveable { mutableStateOf("") }
     Column(modifier.fillMaxSize().imePadding().testTag("reels-screen")) {
@@ -103,6 +108,11 @@ fun ReelsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (onRetry != null && retryLink(j) != null) {
+                            androidx.compose.material3.TextButton(onClick = { onRetry(j) }, modifier = Modifier.testTag("reel-retry-${j.id}")) {
+                                Text("Erneut versuchen")
+                            }
+                        }
                     }
                 }
             }
@@ -113,7 +123,7 @@ fun ReelsScreen(
 /**
  * One analysis: progress while it runs, the reason when it failed, and when done the found places with checkboxes
  * (preselected: on the route and with coordinates), region per place, judgement, description and tips.
- * Tags: `reel-status`, `reel-error`, `reel-pick-<i>`, `reel-region-<i>`, `reel-import`, `reel-imported`.
+ * Tags: `reel-status`, `reel-error`, `reel-retry`, `reel-pick-<i>`, `reel-region-<i>`, `reel-import`, `reel-imported`.
  */
 @Composable
 fun ReelJobScreen(
@@ -129,6 +139,8 @@ fun ReelJobScreen(
     onShowProgress: (() -> Unit)? = null,
     /** Opens the place search to set candidate [index]'s position by hand; null hides "Position suchen". */
     onFindPosition: ((index: Int) -> Unit)? = null,
+    /** "Erneut versuchen" when the analysis of a link failed; null hides it. */
+    onRetry: (() -> Unit)? = null,
 ) {
     // "Trotzdem importieren": the candidate counts as new (no duplicate) and is researched after the import.
     val forced = remember(job?.id) { mutableStateMapOf<Int, Boolean>() }
@@ -171,7 +183,18 @@ fun ReelJobScreen(
         }
         when {
             job == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
-            job.status == "FAILED" -> Text(errorText(job.error), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp).testTag("reel-error"))
+            job.status == "FAILED" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(errorText(job.error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("reel-error"))
+                if (onRetry != null && retryLink(job) != null) {
+                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag("reel-retry")) { Text("Erneut versuchen") }
+                } else if (job.kind == "reel" && retryLink(job) == null) {
+                    Text(
+                        "Ein hochgeladenes Video kann nicht erneut ausgewertet werden. Teile es noch einmal an die App.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             !isFinished(job) -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(statusLabel(job.status), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("reel-status"))
                 LinearProgressIndicator(Modifier.fillMaxWidth())

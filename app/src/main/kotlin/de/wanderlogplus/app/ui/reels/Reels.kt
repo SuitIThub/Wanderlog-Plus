@@ -60,6 +60,13 @@ fun statusLabel(status: String): String = when (status) {
 
 fun isFinished(job: AiJobInfo) = job.status == "DONE" || job.status == "FAILED"
 
+/**
+ * The link a failed reel job can be started again with; null when it did not fail or came from an uploaded video
+ * (the server keeps no copy of that, so it has to be shared again).
+ */
+fun retryLink(job: AiJobInfo): String? =
+    job.source?.trim()?.takeIf { job.kind == "reel" && job.status == "FAILED" && it.startsWith("https://") }
+
 /** What went wrong, in words the user can act on. */
 fun errorText(code: String?): String = when (code) {
     "download_failed" -> "Das Reel ließ sich nicht laden (privat oder von Instagram blockiert). Speichere es in Instagram und teile die Videodatei an die App."
