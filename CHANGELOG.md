@@ -3,6 +3,11 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.89.0
+
+- **Reels günstiger und ausführlicher (Server):** Reels und Videos wertet jetzt Qwen 3.8 Omni Flash aus (`WLP_AI_MODEL`, Standard `qwen/qwen3.8-omni-flash`). Im Vergleich mit Gemini 3.5 Flash Lite und 3.8 Flash hat es die meisten Details aus Bild, Ton und Beschreibung geholt, und eine Auswertung kostet weniger als die Hälfte. Dafür dauert sie länger, bis etwa anderthalb Minuten.
+- Buchungsbestätigungen von Unterkünften liest ein eigenes Modell (`WLP_DOC_MODEL`, Standard `google/gemini-3.5-flash-lite`).
+
 ## 0.88.0
 
 - **Reel-Import erneut versuchen:** Schlägt die Auswertung eines Reels oder Posts fehl, gibt es in der Auswertung und in der Liste „Reels auswerten“ den Button „Erneut versuchen“. Er startet eine neue Auswertung mit demselben Link. Ein hochgeladenes Video hebt der Server nicht auf; in dem Fall steht dort, dass man es noch einmal an die App teilen soll.

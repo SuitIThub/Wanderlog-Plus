@@ -21,6 +21,8 @@ data class ServerConfig(
     val aiModel: String = DEFAULT_AI_MODEL,
     /** Model for text work: chat, worth judgements, research evaluation, guides. */
     val textModel: String = DEFAULT_TEXT_MODEL,
+    /** Model that reads booking confirmations of stays (images and PDFs). */
+    val docModel: String = DEFAULT_DOC_MODEL,
     /** Parallel key for the web research of reel places (Search + Task API); without it OpenRouter researches. */
     val parallelKey: String? = null,
     /** Places researched at the same time (WLP_RESEARCH_PARALLELISM, 1–20). */
@@ -43,7 +45,8 @@ data class ServerConfig(
 ) {
     companion object {
         const val MIN_TOKEN_LENGTH = 16
-        const val DEFAULT_AI_MODEL = "google/gemini-3.8-flash"
+        const val DEFAULT_AI_MODEL = "qwen/qwen3.8-omni-flash"
+        const val DEFAULT_DOC_MODEL = "google/gemini-3.5-flash-lite"
         const val DEFAULT_TEXT_MODEL = "anthropic/claude-sonnet-5.5"
 
         fun fromEnv(env: Map<String, String>): ServerConfig {
@@ -87,6 +90,7 @@ data class ServerConfig(
                 openRouterKey = env["WLP_OPENROUTER_KEY"]?.takeIf { it.isNotBlank() },
                 aiModel = env["WLP_AI_MODEL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_AI_MODEL,
                 textModel = env["WLP_TEXT_MODEL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_TEXT_MODEL,
+                docModel = env["WLP_DOC_MODEL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_DOC_MODEL,
                 parallelKey = env["WLP_PARALLEL_KEY"]?.takeIf { it.isNotBlank() },
                 researchParallelism = env["WLP_RESEARCH_PARALLELISM"]?.trim()?.toIntOrNull()?.takeIf { it in 1..20 }
                     ?: de.wanderlogplus.server.ai.DEFAULT_RESEARCH_PARALLELISM,
