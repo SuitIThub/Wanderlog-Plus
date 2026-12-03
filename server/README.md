@@ -16,7 +16,8 @@ Dateiablage (Anhänge) und den einmaligen Wanderlog-Import.
 | `WLP_GOOGLE_ROUTES_KEY` | – | Optional; API-Key der Google Routes API für die Wegzeiten zwischen den Zielen eines Tages. Ohne Key zeigt die App „Wegzeiten brauchen einen Routen-Key“. |
 | `WLP_GOOGLE_PLACES_KEY` | `WLP_GOOGLE_ROUTES_KEY` | Optional; Key der Places API (New): Google-Fotos der Orte, Suche nach Reel-Orten und Chat-Funden (Textsuche) und Details (Öffnungszeiten, Bewertung, Preis, Kontakt) für Recherche und übernommene Orte, zwischengespeichert. Ohne Key: Photon für die Lage, keine Google-Details. |
 | `WLP_OPENROUTER_KEY` | – | Optional; OpenRouter-Key für die KI: Reels auswerten (Bilder, Ton, Beschreibung) und Orte einschätzen. Ohne Key antworten diese Funktionen mit `ai_not_configured`. |
-| `WLP_AI_MODEL` | `google/gemini-3.8-flash` | Modell bei OpenRouter für Reels und Videos; muss Bilder und Ton verstehen. |
+| `WLP_AI_MODEL` | `qwen/qwen3.8-omni-flash` | Modell bei OpenRouter für Reels und Videos; muss Bilder und Ton verstehen. Qwen verlangt im JSON-Modus das Wort „JSON“ im Prompt. |
+| `WLP_DOC_MODEL` | `google/gemini-3.5-flash-lite` | Modell bei OpenRouter, das Buchungsbestätigungen von Unterkünften liest (Bilder und PDFs). |
 | `WLP_TEXT_MODEL` | `anthropic/claude-sonnet-5.5` | Modell bei OpenRouter für Textarbeit: Chat, Orte einschätzen, Recherche auswerten. Der feste Teil des Chat-Kontexts wird für den Prompt-Cache markiert. |
 | `WLP_PARALLEL_KEY` | – | Optional; Parallel-Key für die Web-Recherche zu Orten aus Reels (Search + Task API). Ohne Key recherchiert das OpenRouter-Modell selbst. |
 | `WLP_RESEARCH_PARALLELISM` | `10` | Optional; wie viele Orte eine Recherche gleichzeitig bearbeitet (1–20). Recherche-Aufträge selbst laufen nacheinander. Bei Drosselung (429, OpenRouter-„in-flight budget“) wartet der Server und versucht es bis zu 3-mal erneut. |

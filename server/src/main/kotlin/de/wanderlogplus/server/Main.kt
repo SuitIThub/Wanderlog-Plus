@@ -77,7 +77,8 @@ fun main() {
         ),
         config.dataDir.resolve("ai-work"),
         writeResults = { edits -> sync.writeAsServer(ASSISTANT_AUTHOR, edits) },
-        stayResearch = openRouter?.let { media ->
+        // Booking confirmations (images, PDFs) need a model that reads documents and answers in plain lines.
+        stayResearch = config.openRouterKey?.let { OpenRouterModel(it, config.docModel) }?.let { media ->
             val text = textModel ?: media
             StayResearch(
                 media, text,

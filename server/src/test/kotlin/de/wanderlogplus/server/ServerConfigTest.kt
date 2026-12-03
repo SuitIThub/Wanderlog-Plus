@@ -51,11 +51,13 @@ class ServerConfigTest {
     @Test
     fun aiModels() {
         val d = ServerConfig.fromEnv(ok)
-        assertEquals("google/gemini-3.8-flash", d.aiModel)
+        assertEquals("qwen/qwen3.8-omni-flash", d.aiModel)
         assertEquals("anthropic/claude-sonnet-5.5", d.textModel)
-        val c = ServerConfig.fromEnv(ok + mapOf("WLP_AI_MODEL" to "m/media", "WLP_TEXT_MODEL" to "m/text"))
+        assertEquals("google/gemini-3.5-flash-lite", d.docModel)
+        val c = ServerConfig.fromEnv(ok + mapOf("WLP_AI_MODEL" to "m/media", "WLP_TEXT_MODEL" to "m/text", "WLP_DOC_MODEL" to "m/doc"))
         assertEquals("m/media", c.aiModel)
         assertEquals("m/text", c.textModel)
+        assertEquals("m/doc", c.docModel)
     }
 
     @Test fun missingTokens() = bad(emptyMap())
