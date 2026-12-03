@@ -1151,6 +1151,7 @@ fun AppNavigation(
                                 onStart = { url -> vm.start(url) { id -> nav.navigate(reelRoute(id)) } },
                                 onOpen = { id -> nav.navigate(reelRoute(id)) },
                                 onBack = { nav.popBackStack() },
+                                onRetry = { j -> vm.retry(j) { id -> nav.navigate(reelRoute(id)) } },
                             )
                         }
                     }
@@ -1176,6 +1177,12 @@ fun AppNavigation(
                                 onBack = { nav.popBackStack() },
                                 onShowProgress = { nav.navigate(de.wanderlogplus.app.ui.reels.jobRoute(id)) },
                                 onFindPosition = geoSearch?.let { { i -> nav.navigate(de.wanderlogplus.app.ui.reels.reelPositionRoute(id, i)) } },
+                                onRetry = {
+                                    job?.takeIf { it.id == id }?.let { j ->
+                                        // The new analysis replaces the failed one on the back stack.
+                                        vm.retry(j) { newId -> nav.navigate(reelRoute(newId)) { popUpTo(REEL_ROUTE) { inclusive = true } } }
+                                    }
+                                },
                             )
                         }
                     }

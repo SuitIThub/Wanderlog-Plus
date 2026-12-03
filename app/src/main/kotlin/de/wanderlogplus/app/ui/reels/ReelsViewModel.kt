@@ -91,6 +91,12 @@ class ReelsViewModel(
         }
     }
 
+    /** "Erneut versuchen": starts a new analysis of failed [job]'s link; [onStarted] gets the new job id. */
+    fun retry(job: AiJobInfo, onStarted: (String) -> Unit) {
+        val url = retryLink(job) ?: return
+        start(url, onStarted)
+    }
+
     /** Follows job [id] until it is done or failed. */
     fun watch(id: String) {
         if (_job.value?.id == id && watching?.isActive == true) return

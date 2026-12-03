@@ -138,6 +138,33 @@ class ReelsTest {
         rule.onNodeWithTag("reel-error").assertExists()
     }
 
+    @Test fun failedLinkCanBeRetried() {
+        val failed = AiJobInfo("j3", "reel", 0, "FAILED", source = "https://www.instagram.com/reel/abc/", error = "ai_failed")
+        assertEquals("https://www.instagram.com/reel/abc/", retryLink(failed))
+        assertNull(retryLink(failed.copy(status = "DONE")))
+        assertNull(retryLink(failed.copy(source = "Video")))
+        var retried = 0
+        rule.setContent { WanderlogPlusTheme { ReelJobScreen(failed, null, false, { _, _, _ -> }, {}, {}, onRetry = { retried++ }) } }
+        rule.onNodeWithTag("reel-retry").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test fun failedVideoAsksToShareAgain() {
+        val failed = AiJobInfo("j4", "reel", 0, "FAILED", source = "Video", error = "ai_failed")
+        rule.setContent { WanderlogPlusTheme { ReelJobScreen(failed, null, false, { _, _, _ -> }, {}, {}, onRetry = {}) } }
+        rule.onNodeWithTag("reel-retry").assertDoesNotExist()
+        rule.onNodeWithText("Ein hochgeladenes Video kann nicht erneut ausgewertet werden. Teile es noch einmal an die App.").assertExists()
+    }
+
+    @Test fun listOffersRetryForFailedLinks() {
+        val failed = AiJobInfo("j5", "reel", 0, "FAILED", source = "https://www.instagram.com/reel/xyz/", error = "download_failed")
+        var retried: AiJobInfo? = null
+        rule.setContent { WanderlogPlusTheme { ReelsScreen(listOf(failed, doneJob), { false }, {}, {}, {}, onRetry = { retried = it }) } }
+        rule.onNodeWithTag("reel-retry-j1").assertDoesNotExist()
+        rule.onNodeWithTag("reel-retry-j5").performClick()
+        assertEquals("j5", retried?.id)
+    }
+
     @Test fun importedJobOffersPlaces() {
         var opened = false
         rule.setContent { WanderlogPlusTheme { ReelJobScreen(doneJob, Fixtures.trip(), imported = true, onImport = { _, _, _ -> }, onOpenPlaces = { opened = true }, onBack = {}) } }
