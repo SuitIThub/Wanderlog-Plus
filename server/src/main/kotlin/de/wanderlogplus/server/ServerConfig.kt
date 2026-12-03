@@ -43,8 +43,8 @@ data class ServerConfig(
 ) {
     companion object {
         const val MIN_TOKEN_LENGTH = 16
-        const val DEFAULT_AI_MODEL = "google/gemini-2.5-flash"
-        const val DEFAULT_TEXT_MODEL = "anthropic/claude-sonnet-5-5"
+        const val DEFAULT_AI_MODEL = "google/gemini-3.8-flash"
+        const val DEFAULT_TEXT_MODEL = "anthropic/claude-sonnet-5.5"
 
         fun fromEnv(env: Map<String, String>): ServerConfig {
             val raw = env["WLP_TOKENS"]?.takeIf { it.isNotBlank() }

@@ -50,7 +50,7 @@ fun interface ToolChatModel {
     fun turn(messages: List<JsonObject>, tools: JsonArray?): ToolTurn
 }
 
-/** OpenRouter's chat completions endpoint; [model] e.g. "google/gemini-2.5-flash". */
+/** OpenRouter's chat completions endpoint; [model] e.g. "google/gemini-3.8-flash". */
 class OpenRouterModel(private val apiKey: String, private val model: String) : ChatModel, ToolChatModel {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build()
 

@@ -51,8 +51,8 @@ class ServerConfigTest {
     @Test
     fun aiModels() {
         val d = ServerConfig.fromEnv(ok)
-        assertEquals("google/gemini-2.5-flash", d.aiModel)
-        assertEquals("anthropic/claude-sonnet-5-5", d.textModel)
+        assertEquals("google/gemini-3.8-flash", d.aiModel)
+        assertEquals("anthropic/claude-sonnet-5.5", d.textModel)
         val c = ServerConfig.fromEnv(ok + mapOf("WLP_AI_MODEL" to "m/media", "WLP_TEXT_MODEL" to "m/text"))
         assertEquals("m/media", c.aiModel)
         assertEquals("m/text", c.textModel)
