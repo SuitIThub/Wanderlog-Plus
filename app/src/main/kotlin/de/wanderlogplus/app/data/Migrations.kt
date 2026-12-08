@@ -34,3 +34,12 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `vault_video_requests` (`ref` TEXT NOT NULL, `requestedAt` INTEGER NOT NULL, PRIMARY KEY(`ref`))")
     }
 }
+
+/** The media upload was removed: its local queue and scan state go too. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS `vault_found`")
+        db.execSQL("DROP TABLE IF EXISTS `vault_scan_state`")
+        db.execSQL("DROP TABLE IF EXISTS `vault_video_requests`")
+    }
+}

@@ -81,8 +81,6 @@ class Services(
     val ai: AiJobs = AiJobs(store, null, ToolReelMedia(), config.dataDir.resolve("ai-work")),
     val transit: TransitService = TransitService(store, null, null),
     val tokens: TokenService = TokenService(config, store),
-    /** Media vault (full image backup): per-user namespace, addressed by random ids (see [vaultApi]/[vaultWeb]). */
-    val vault: VaultStore = VaultStore.forConfig(config),
     /** The trip chat (assistant with the saved places and web search). */
     val chats: ChatService = ChatService(store, null),
     /** Weather per trip day (Open-Meteo, JMA models); without HTTP it answers an empty list. */
@@ -169,15 +167,13 @@ fun Application.module(services: Services) {
         // Only method, path, status: never headers, query strings or bodies.
         format { call -> "${call.request.httpMethod.value} ${call.request.path()} -> ${call.response.status()?.value}" }
     }
-    // Range answers (206) for streamed vault videos; browsers seek with Range headers.
+    // Range answers (206) for file downloads.
     install(PartialContent)
     install(StatusPages) {
         // Never echo exception messages: they can contain request data.
         exception<PushRejected> { call, e -> call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.code, e.message)) }
         exception<ImportNotConfigured> { call, _ -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("import_not_configured")) }
         exception<FileTooLarge> { call, _ -> call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponse("file_too_large")) }
-        exception<PartConflict> { call, _ -> call.respond(HttpStatusCode.Conflict, ErrorResponse("part_conflict")) }
-        exception<SessionGone> { call, _ -> call.respond(HttpStatusCode.NotFound, ErrorResponse("not_found")) }
         exception<CursorAhead> { call, _ -> call.respond(HttpStatusCode.Conflict, ErrorResponse("cursor_ahead")) }
         exception<TabelogNotConfigured> { call, _ -> call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("tabelog_not_configured")) }
         exception<RoutesNotConfigured> { call, _ -> call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("routes_not_configured")) }
@@ -223,7 +219,6 @@ fun Application.module(services: Services) {
     }
     routing {
         get("/api/health") { call.respond(Health("ok", PROTOCOL_VERSION, services.store.epoch, System.currentTimeMillis())) }
-        vaultWeb(services)
         adminApi(services) {
             get("/tokens") { call.respond(de.wanderlogplus.shared.sync.AccessTokens(withContext(Dispatchers.IO) { services.tokens.list() })) }
             post("/tokens") {
@@ -238,7 +233,6 @@ fun Application.module(services: Services) {
         }
         protectedApi {
             get("/api/whoami") { call.respond(WhoAmI(call.author())) }
-            vaultApi(services)
             post("/api/sync/push") {
                 val req = call.receive<PushRequest>()
                 val author = call.author()

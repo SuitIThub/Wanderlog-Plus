@@ -3,10 +3,8 @@ package de.wanderlogplus.app
 import android.app.Application
 import android.util.Log
 import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class WanderlogPlusApp : Application() {
     lateinit var container: AppContainer
@@ -27,18 +25,8 @@ class WanderlogPlusApp : Application() {
                 kotlinx.coroutines.flow.merge(container.snapshots().snapshot, container.weather.weather, container.settings.lastJpyRate),
             )
         }
-        // Automatic daily media scan (Mehr → Scan shows its state); a no-op without the media permission.
-        // Plus one catch-up run right away when no scan has ever happened: the periodic registration alone would
-        // wait up to a full day for its first execution, looking like "auto-scan does not run".
-        container.scope.launch(handler) {
-            container.syncScheduler.scheduleVaultScan()
-            val neverScanned = withContext(Dispatchers.IO) { container.db.vault().scanState() == null }
-            if (neverScanned) container.syncScheduler.requestVaultScan()
-            // Resume a possibly interrupted upload backlog (e.g. the worker window ended mid-queue); no-op when empty.
-            if (container.vaultScanner.queuedWorkCount() > 0) {
-                container.syncScheduler.requestVaultUploads()
-            }
-        }
+        // The media upload is gone: drop its work still registered from earlier versions.
+        container.scope.launch(handler) { container.syncScheduler.cancelLegacyVaultWork() }
         container.scope.launch(handler) {
             if (container.settings.server.first() != null) {
                 container.syncScheduler.schedulePeriodic()

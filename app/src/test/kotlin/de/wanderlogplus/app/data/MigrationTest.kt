@@ -41,4 +41,15 @@ class MigrationTest {
         }
         db.query("SELECT COUNT(*) FROM vault_video_requests").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
     }
+
+    @Test fun migrate5To6DropsVaultTablesAndKeepsFields() {
+        helper.createDatabase("mig", 5).apply {
+            execSQL("INSERT INTO fields (type, id, field, value, hlc) VALUES ('TRIP','t','name','\"x\"','h1')")
+            execSQL("INSERT INTO vault_found (uri, fileName, mimeType, score, foundAt, uploadedAt, kind) VALUES ('content://img/1','a.jpg','image/jpeg',0.0,7,NULL,'photo')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig", 6, true, MIGRATION_5_6)
+        db.query("SELECT COUNT(*) FROM fields").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'vault%'").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+    }
 }

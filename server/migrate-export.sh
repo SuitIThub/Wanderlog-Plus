@@ -4,7 +4,7 @@
 #   server/migrate-export.sh [ZIELORDNER]      (Standard: ~/wlp-migration)
 #
 # Stoppt den Server-Container, damit die SQLite-Datenbank (WAL) konsistent ist,
-# packt das Volume wlp-data (DB, files/, vault/, place-photos/ …) und die nicht
+# packt das Volume wlp-data (DB, files/, place-photos/ …) und die nicht
 # versionierten Dateien (.env, docker-compose.override.yml, Caddyfile) ein.
 # Der Container bleibt danach GESTOPPT, damit keine Änderungen mehr auf dem alten
 # Server landen, die beim Umzug verloren gingen. Wieder starten (falls nötig):
