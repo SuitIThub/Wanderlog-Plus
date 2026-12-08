@@ -20,6 +20,21 @@ GitHub → **Settings → Secrets and variables → Actions → Variables → Ne
 - Value: absoluter Pfad zum ausgecheckten Repo auf dem Server, also das Verzeichnis, in dem `deploy.sh`
   liegt. Beispiel: `/home/suit/Wanderlog-Plus`
 
+### 1a. Git-Zugriff für den Runner (nur wenn der Server-Checkout einen SSH-Remote nutzt)
+Der Runner-Dienst hat **keinen ssh-agent**, ein persönlicher Key mit Passphrase funktioniert dort
+also nicht (`git pull` scheitert mit „Permission denied (publickey)"). Lösung: ein **passphrase-loser
+Deploy-Key**, den `deploy.sh` gezielt für den Pull verwendet.
+
+```bash
+# Passphrase-losen Key erzeugen (falls noch keiner da ist):
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_actions_deploy -C "wlp-runner"
+cat ~/.ssh/github_actions_deploy.pub
+```
+Den ausgegebenen Public Key bei GitHub eintragen: Repo → **Settings → Deploy keys → Add deploy key**,
+Titel z. B. `wlp-server runner`, **„Allow write access" NICHT** ankreuzen (Pull braucht nur Lesen).
+`deploy.sh` nutzt diesen Key automatisch (Pfad überschreibbar via `WLP_DEPLOY_KEY`). Bei einem
+HTTPS-Remote mit gespeichertem Token ist dieser Schritt nicht nötig.
+
 ### 2. Voraussetzungen auf dem Server prüfen
 Als der Benutzer, unter dem der Runner laufen soll:
 ```bash
