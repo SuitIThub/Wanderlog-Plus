@@ -3,6 +3,10 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.91.0
+
+- **Verständlicherer Hinweis zu eingeplanten Orten:** Aus „Kaum noch Zustimmung“ wird „Eingeplant, aber wenig Zuspruch“. Ein Satz erklärt, was dahintersteckt: Der Ort steht schon im Plan, hat bei der Bewertung aber weniger als 2 Punkte (👍 = 1, 👍👍 = 2, 👎 = −2). Bei jedem Ort steht jetzt auch sein Punktestand, etwa „1 Punkt: daniel 👍“.
+
 ## 0.90.0
 
 - Verbesserungen am Bild-Upload.

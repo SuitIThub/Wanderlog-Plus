@@ -90,8 +90,8 @@ fun VoteBar(votes: List<Vote>, me: String?, onVote: (Int) -> Unit, modifier: Mod
     }
 }
 
-/** A planned place with too little approval: its first planned day from [from] on and who voted how. */
-data class PlanDoubt(val savedPlaceId: String, val name: String, val date: String, val votes: String)
+/** A planned place with too little approval: its first planned day from [from] on, its [score] and who voted how. */
+data class PlanDoubt(val savedPlaceId: String, val name: String, val date: String, val votes: String, val score: Int = 0)
 
 /** Planned places with too little approval ([Votes.planDoubt]), planned from [from] on; only those on [onDate] when given. */
 fun planDoubts(snapshot: TripSnapshot, from: String, onDate: String? = null): List<PlanDoubt> {
@@ -102,24 +102,35 @@ fun planDoubts(snapshot: TripSnapshot, from: String, onDate: String? = null): Li
         val dates = snapshot.dayItems.filter { it.kind == DayItemKind.PLACE && it.placeId == s.placeId }.mapNotNull { dateOf[it.dayId] }.filter { it >= from }
         val date = (if (onDate != null) dates.firstOrNull { it == onDate } else dates.minOrNull()) ?: return@mapNotNull null
         val name = snapshot.places[s.placeId]?.name?.takeIf { it.isNotBlank() } ?: "Ort"
-        PlanDoubt(s.id, name, date, voteNames(snapshot.votes.filter { it.savedPlaceId == s.id }))
+        PlanDoubt(s.id, name, date, voteNames(snapshot.votes.filter { it.savedPlaceId == s.id }), Votes.score(snapshot.votes, s.id))
     }.sortedBy { it.date }
 }
 
-/** "Kaum noch Zustimmung": planned places the travellers voted down; a tap opens the place. */
+/** "1 Punkt", "−2 Punkte". */
+fun pointsLabel(score: Int): String = "${if (score < 0) "−${-score}" else "$score"} ${if (score == 1 || score == -1) "Punkt" else "Punkte"}"
+
+/**
+ * Planned places whose votes add up to less than [Votes.THRESHOLD] (also a single 👍): title, one sentence on what that
+ * means, then per place its date, points and who voted how. A tap opens the place.
+ */
 @Composable
 fun PlanDoubtCard(doubts: List<PlanDoubt>, onOpen: ((String) -> Unit)?, modifier: Modifier = Modifier, showDate: Boolean = true) {
     if (doubts.isEmpty()) return
     SurfaceCard(modifier.fillMaxWidth().testTag("plan-doubts")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Kaum noch Zustimmung", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+            Text("Eingeplant, aber wenig Zuspruch", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+            Text(
+                (if (doubts.size == 1) "Dieser Ort steht schon im Plan, hat bei der Bewertung aber" else "Diese Orte stehen schon im Plan, haben bei der Bewertung aber") +
+                    " weniger als ${Votes.THRESHOLD} Punkte (👍 = 1, 👍👍 = 2, 👎 = −2). Tippe drauf, um zu entscheiden, ob er bleibt.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("plan-doubts-hint"),
+            )
             doubts.forEach { d ->
                 Column(
                     Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable { onOpen(d.savedPlaceId) } else Modifier).testTag("plan-doubt-${d.savedPlaceId}"),
                 ) {
                     Text(d.name, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        listOfNotNull(if (showDate) "Eingeplant ${de.wanderlogplus.app.ui.dayLabel(d.date)}" else null, d.votes).joinToString(" · "),
+                        listOfNotNull(if (showDate) "Eingeplant ${de.wanderlogplus.app.ui.dayLabel(d.date)}" else null, "${pointsLabel(d.score)}: ${d.votes}").joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

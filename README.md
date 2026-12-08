@@ -20,7 +20,7 @@ Die Leiste hat **Heute**, **Reise**, **Orte**, **Logistik**, **Budget** und **Me
 - Während der Reise ein Dashboard, das nur Karten zeigt, die etwas zu sagen haben. Der aktuelle bzw. nächste Programmpunkt (mit „bis ca.“, Öffnungsstatus, Weg, Tickets und „Reservierung offen“), darunter der restliche Tag in Zeilen. **Nächste Fahrt** bzw. **Unterwegs** mit Countdown, Gleis und Tickets. Wetter und Unterkunft nebeneinander, dazu ein Regen-Hinweis. **Jetzt geöffnet** steht unten.
 - **Verpasst? Spätere Fahrt** an der nächsten bzw. laufenden Zugfahrt.
 - **Für heute**: die Guides des Tages in Programmreihenfolge, mit kurzer Vorschau.
-- **Fristen** der nächsten 30 Tage, „Jetzt reservierbar“ und überfällige Fristen. Ein Tipp öffnet Ort, Unterkunft, Zug oder Flug. Fällt ein geplanter Ort unter 2 Stimmen, erscheint „Kaum noch Zustimmung“.
+- **Fristen** der nächsten 30 Tage, „Jetzt reservierbar“ und überfällige Fristen. Ein Tipp öffnet Ort, Unterkunft, Zug oder Flug. Fällt ein geplanter Ort unter 2 Punkte, erscheint „Eingeplant, aber wenig Zuspruch“ mit kurzer Erklärung und Punktestand.
 
 ### Reise und Tagesprogramm
 
