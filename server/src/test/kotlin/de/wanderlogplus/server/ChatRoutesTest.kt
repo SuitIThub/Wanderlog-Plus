@@ -52,7 +52,7 @@ class ChatRoutesTest {
         store = base.store
         chats = ChatService(base.store, model?.let { ChatAgent(it, null) { "2027-05-19" } }, executor = Executors.newSingleThreadExecutor())
         application {
-            module(Services(base.config, base.store, base.sync, base.files, base.imports, base.routes, base.ai, base.transit, base.tokens, base.vault, chats))
+            module(Services(base.config, base.store, base.sync, base.files, base.imports, base.routes, base.ai, base.transit, base.tokens, chats))
         }
     }
 

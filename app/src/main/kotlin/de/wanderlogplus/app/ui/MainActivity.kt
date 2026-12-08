@@ -37,7 +37,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import de.wanderlogplus.app.AppContainer
 import de.wanderlogplus.app.WanderlogPlusApp
-import de.wanderlogplus.app.vault.VaultMediaAccess
 import de.wanderlogplus.app.data.ServerSettings
 import de.wanderlogplus.app.data.TripZone
 import de.wanderlogplus.app.data.now
@@ -93,15 +92,6 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    /** On grant the first vault scan starts right away (the daily schedule already exists from the Application). */
-    private val mediaPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val sdk = Build.VERSION.SDK_INT
-        fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
-        if (VaultMediaAccess.canReadImages(sdk, ::granted)) {
-            (application as WanderlogPlusApp).container.syncScheduler.requestVaultScan()
-        }
-    }
-
     /** Asks for POST_NOTIFICATIONS (API 33+) only once, so a refusal is never nagged about. */
     private fun requestNotificationPermissionOnce() {
         if (Build.VERSION.SDK_INT < 33) return
@@ -110,25 +100,6 @@ class MainActivity : ComponentActivity() {
         if (prefs.getBoolean("permissionAsked", false)) return
         prefs.edit().putBoolean("permissionAsked", true).apply()
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
-    /**
-     * Asks once for the media access the vault scan needs (the background worker itself cannot show the dialog).
-     * The photo picker used elsewhere needs no permission, so nothing else in the app ever asks.
-     */
-    private fun requestMediaPermissionOnce() {
-        val sdk = Build.VERSION.SDK_INT
-        fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
-        val access = VaultMediaAccess
-        if (access.canReadImages(sdk, ::granted) && access.canReadVideos(sdk, ::granted)) return
-        val missing = access.missing(sdk, ::granted)
-        if (missing.isEmpty()) return
-        val prefs = getSharedPreferences(de.wanderlogplus.app.AppProfile.scoped(this, "vault"), MODE_PRIVATE)
-        // A previous version asked only for photos; upgrades must still ask for video once.
-        val flag = if (access.canReadImages(sdk, ::granted)) "permissionAskedVideo" else "permissionAsked"
-        if (prefs.getBoolean(flag, false)) return
-        prefs.edit().putBoolean(flag, true).apply()
-        mediaPermission.launch(missing)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -163,7 +134,6 @@ class MainActivity : ComponentActivity() {
                 val tripZone by remember { container.settings.tripZone }.collectAsState(TripZone.JAPAN)
                 val scope = rememberCoroutineScope()
                 val remindersEnabled by remember { container.settings.remindersEnabled }.collectAsState(true)
-                val hasAdminToken by remember { container.settings.adminTokenSet }.collectAsState(false)
                 val assessConfig by remember { container.settings.assessConfig }.collectAsState(de.wanderlogplus.shared.sync.AssessConfig())
                 val debugMode = de.wanderlogplus.app.AppProfile.isDebug(this@MainActivity)
                 val simulated by remember { container.settings.simulatedTime }.collectAsState(null)
@@ -175,8 +145,6 @@ class MainActivity : ComponentActivity() {
                 }
                 // Not on the very first launch before Setup: ask once a server is configured.
                 LaunchedEffect(remindersEnabled, hasServer) { if (remindersEnabled && hasServer == true) requestNotificationPermissionOnce() }
-                // Same gate for the vault scan: without media access it silently no-ops, so ask once up front.
-                LaunchedEffect(hasServer) { if (hasServer == true) requestMediaPermissionOnce() }
                 val status by container.syncRunner.status.collectAsState()
                 LaunchedEffect(Unit) { container.syncRunner.refresh() }
                 if (loadFailed) {
@@ -235,8 +203,6 @@ class MainActivity : ComponentActivity() {
                         budgetViewModelFactory = remember { budgetFactory(container) },
                         guidesViewModelFactory = remember { guidesFactory(container) },
                         stayInfoViewModelFactory = remember { stayInfoFactory(container) },
-                        vaultScanViewModelFactory = remember { vaultScanFactory(container) },
-                        hasAdminToken = hasAdminToken,
                         pendingReelJob = reelJob,
                         onPendingReelConsumed = { pendingReel.value = null },
                         pendingWidgetTarget = de.wanderlogplus.app.widgets.WidgetTarget.parse(widgetTarget),
@@ -400,18 +366,6 @@ class MainActivity : ComponentActivity() {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             MoreViewModel({ container.snapshots().snapshot }, { block -> container.edit(block) }, container.scope) as T
-    }
-
-    private fun vaultScanFactory(container: AppContainer) = object : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            de.wanderlogplus.app.ui.vault.VaultScanViewModel(
-                scanState = { container.db.vault().observeScanState() },
-                foundCount = { container.db.vault().observeFoundCount() },
-                pendingCount = { container.db.vault().observePendingCount() },
-                startScan = container.syncScheduler::requestVaultScan,
-                resumeUploads = container.syncScheduler::requestVaultUploads,
-            ) as T
     }
 
     private fun attachmentsFactory(container: AppContainer) = object : ViewModelProvider.Factory {

@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.SyncProblem
@@ -43,8 +42,6 @@ fun MoreScreen(
     conflictCount: Int,
     onOpen: (route: String) -> Unit,
     modifier: Modifier = Modifier,
-    /** Shows "Bilder-Upload" (only with an admin token and a wired vault-scan ViewModel). */
-    vaultScan: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth().padding(16.dp).testTag("more-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Three small groups instead of one long list: the trip, the assistant, and administration.
@@ -71,10 +68,6 @@ fun MoreScreen(
             }
             HorizontalDivider(Modifier.padding(start = 68.dp))
             MoreRow("Guthaben & Limits", Icons.Filled.AccountBalanceWallet) { onOpen(BALANCES_ROUTE) }
-            if (vaultScan) {
-                HorizontalDivider(Modifier.padding(start = 68.dp))
-                MoreRow("Bilder-Upload", Icons.Filled.ImageSearch) { onOpen(de.wanderlogplus.app.ui.vault.VAULT_ROUTE) }
-            }
             HorizontalDivider(Modifier.padding(start = 68.dp))
             MoreRow("Einstellungen", Icons.Filled.Settings) { onOpen(SETTINGS_ROUTE) }
         }

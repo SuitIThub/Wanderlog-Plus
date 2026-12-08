@@ -7,6 +7,7 @@ import de.wanderlogplus.app.data.MIGRATION_1_2
 import de.wanderlogplus.app.data.MIGRATION_2_3
 import de.wanderlogplus.app.data.MIGRATION_3_4
 import de.wanderlogplus.app.data.MIGRATION_4_5
+import de.wanderlogplus.app.data.MIGRATION_5_6
 import de.wanderlogplus.app.data.PendingUploadEntity
 import de.wanderlogplus.app.data.ServerSettings
 import de.wanderlogplus.app.files.AttachmentFiles
@@ -58,7 +59,7 @@ class AppContainer(context: Context) {
 
     val db: AppDatabase by lazy {
         Room.databaseBuilder(appContext, AppDatabase::class.java, AppProfile.databaseName(appContext))
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
     }
     val store: RoomEntityStore by lazy { RoomEntityStore(db) }
@@ -121,16 +122,6 @@ class AppContainer(context: Context) {
             uploads = db.pendingUploads(),
             attachments = { TripSnapshot.from(store.all()).attachments },
         )
-    }
-
-    /** On-device media scan (Mehr → Scan); every server call inside is best effort. */
-    val vaultScanner: de.wanderlogplus.app.vault.VaultScanner by lazy {
-        de.wanderlogplus.app.vault.VaultScanner(appContext, db.vault(), api = { syncApi() })
-    }
-
-    /** Server-side "Upload fortsetzen" flag of the vault web overview; checked after every successful sync. */
-    val vaultUploadTrigger: de.wanderlogplus.app.vault.VaultUploadTrigger by lazy {
-        de.wanderlogplus.app.vault.VaultUploadTrigger(api = { syncApi() }, dao = db.vault(), onRequested = { syncScheduler.requestVaultUploads() })
     }
 
     /**

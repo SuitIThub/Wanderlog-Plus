@@ -63,7 +63,7 @@ class AppNavigationSmokeTest {
 
     private var mapReloads = 0
 
-    private fun launch(hasServer: Boolean = true, hasAdminToken: Boolean = true) {
+    private fun launch(hasServer: Boolean = true) {
         val files = AttachmentFiles(tmp.newFolder("att"))
         val imported = files.importStream("not really a jpeg".byteInputStream())
         val ticket = Attachment("a-ticket", EntityType.TRAIN, "tr-1", imported.hash, "Buchung.jpg", "image/jpeg", imported.size)
@@ -78,7 +78,6 @@ class AppNavigationSmokeTest {
             WanderlogPlusTheme {
                 AppNavigation(
                     hasServer = hasServer,
-                    hasAdminToken = hasAdminToken,
                     snapshot = snapshot,
                     setupViewModelFactory = factory { SetupViewModel({ _, _ -> Result.success("a") }) { _, _ -> } },
                     tripViewModelFactory = factory { TripViewModel({ flow }, edit, scope) },
@@ -87,9 +86,6 @@ class AppNavigationSmokeTest {
                     budgetViewModelFactory = factory { de.wanderlogplus.app.ui.budget.BudgetViewModel(edit, scope, { null }, { "2027-04-02" }) },
                     guidesViewModelFactory = factory { de.wanderlogplus.app.ui.guides.GuidesViewModel(edit, scope, { null }, { null }) },
                     importViewModelFactory = factory { ImportViewModel({ null }, onImported = {}) },
-                    vaultScanViewModelFactory = factory {
-                        de.wanderlogplus.app.ui.vault.VaultScanViewModel({ MutableStateFlow(null) }, { MutableStateFlow(0) }, { MutableStateFlow(0) }, {}, {})
-                    },
                     settingsInfo = SettingsInfo("https://s.example", "token1234", "dev-1"),
                     clock = { LocalDateTime.parse("2027-04-02T10:00") },
                     attachmentsViewModelFactory = factory {
@@ -260,20 +256,5 @@ class AppNavigationSmokeTest {
         rule.waitForIdle()
         shows("reels-screen")
         shows("reel-link")
-    }
-
-    @Test fun vaultScanScreenOpensFromMehr() {
-        launch()
-        tab("mehr")
-        rule.onNodeWithText("Bilder-Upload").tap()
-        rule.waitForIdle()
-        shows("vault-scan-screen")
-        shows("vault-scan-start")
-    }
-
-    @Test fun vaultScanHiddenWithoutAdminToken() {
-        launch(hasAdminToken = false)
-        tab("mehr")
-        rule.onNodeWithText("Bilder-Upload").assertDoesNotExist()
     }
 }
