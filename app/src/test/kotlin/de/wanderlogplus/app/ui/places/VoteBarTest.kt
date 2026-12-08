@@ -78,7 +78,9 @@ class VoteBarTest {
             }
         }
         rule.onNodeWithTag("plan-doubt-s-tempel").assertExists()
-        rule.onNodeWithText("selina 👎", substring = true).assertExists()
+        rule.onNodeWithText("−2 Punkte: selina 👎", substring = true).assertExists()
+        rule.onNodeWithText("Eingeplant, aber wenig Zuspruch").assertExists()
+        rule.onNodeWithText("Dieser Ort steht schon im Plan", substring = true).assertExists()
     }
 
     @Test
