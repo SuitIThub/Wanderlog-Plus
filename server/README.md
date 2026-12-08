@@ -92,6 +92,14 @@ Das Volume `wlp-data` sichern (Datenbank und `files/`). Dazu vorher den Containe
 
 Nach einem Restore behaelt die Datenbank ihre Epoche (nur eine neu angelegte Datenbank bekommt eine neue). Danach muss der Sync-Zustand der App zurueckgesetzt werden (Plan 3 bietet das an).
 
+## Umzug auf einen anderen Server
+
+1. Alter Server: `server/migrate-export.sh` stoppt den Container, packt das Volume `wlp-data` sowie `.env`, `docker-compose.override.yml` und `Caddyfile` nach `~/wlp-migration` und erstellt einen Fingerabdruck der Daten (SHA-256 jeder Datei, SQLite-Prüfung, Zeilenzahlen).
+2. Den Ordner kopieren: `rsync -avP ~/wlp-migration/ NEUER-SERVER:~/wlp-migration/`
+3. Neuer Server (Repo geklont, Docker ohne sudo nutzbar): `server/migrate-import.sh` stellt alles wieder her, prüft die Daten mit `server/migrate-verify.sh` gegen den Fingerabdruck und startet den Server nur, wenn alles übereinstimmt.
+
+Danach den Actions-Runner umziehen (siehe `DEPLOY.md`) und die Server-Adresse in der App anpassen, falls sie sich ändert. `wlp-config.tar.gz` enthält alle Tokens und API-Keys und sollte nach dem Umzug gelöscht werden.
+
 ## QR-Code für die Einrichtung
 
 Die App kann Server-Adresse und Token per QR-Code übernehmen („QR-Code scannen“ auf dem Einrichtungsbildschirm). Der Code enthält einen Link der Form `wlp://setup?url=<url-codiert>&token=<url-codiert>`:
