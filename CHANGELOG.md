@@ -3,6 +3,10 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.92.0
+
+- **Sitzplan für die Boeing 777-300ER von China Airlines:** Die App zeichnet den Plan nach der Sitzplankarte der Airline. Business hat die Reihen 10–23 (ohne 13, 1-2-1), Premium Economy die Reihen 30–37 (2-4-2) und Economy die Reihen 40–72 (ohne 44, 3-4-3), mit Notausgängen und den schmaleren Reihen am Kabinenende. Eure Plätze sind hervorgehoben. Den Plan wählst du beim Bearbeiten des Flugs unter „Sitzplan“ aus.
+
 ## 0.91.0
 
 - **Verständlicherer Hinweis zu eingeplanten Orten:** Aus „Kaum noch Zustimmung“ wird „Eingeplant, aber wenig Zuspruch“. Ein Satz erklärt, was dahintersteckt: Der Ort steht schon im Plan, hat bei der Bewertung aber weniger als 2 Punkte (👍 = 1, 👍👍 = 2, 👎 = −2). Bei jedem Ort steht jetzt auch sein Punktestand, etwa „1 Punkt: daniel 👍“.
