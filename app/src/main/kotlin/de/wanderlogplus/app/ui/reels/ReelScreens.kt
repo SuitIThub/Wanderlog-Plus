@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -141,6 +142,8 @@ fun ReelJobScreen(
     onFindPosition: ((index: Int) -> Unit)? = null,
     /** "Erneut versuchen" when the analysis of a link failed; null hides it. */
     onRetry: (() -> Unit)? = null,
+    /** Opens the map with candidate [index] (only for candidates with a position); null hides "Auf der Karte". */
+    onShowOnMap: ((index: Int) -> Unit)? = null,
 ) {
     // "Trotzdem importieren": the candidate counts as new (no duplicate) and is researched after the import.
     val forced = remember(job?.id) { mutableStateMapOf<Int, Boolean>() }
@@ -272,6 +275,12 @@ fun ReelJobScreen(
                                         onSelect = { regions[i] = it },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
+                                }
+                                if (onShowOnMap != null && c.lat != null && c.lng != null) {
+                                    androidx.compose.material3.OutlinedButton(onClick = { onShowOnMap(i) }, modifier = Modifier.testTag("reel-show-map-$i")) {
+                                        Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                                        Text("Auf der Karte")
+                                    }
                                 }
                                 if (!importable(c) && c.savedPlaceId == null) {
                                     Text(missingPositionText(c), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("reel-no-position-$i"))

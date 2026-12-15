@@ -151,7 +151,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
             REISE -> setOf(DAY_ROUTE, DAY_SEARCH_ROUTE, DAY_MAP_ROUTE, de.wanderlogplus.app.ui.transit.TRANSIT_ROUTE, TRIP_PLACE_ROUTE)
             ORTE -> setOf(REGION_ROUTE, PLACE_ROUTE, PLACES_SEARCH_ROUTE, de.wanderlogplus.app.ui.places.PLACE_RATING_ROUTE, de.wanderlogplus.app.ui.places.PLACE_MAP_ROUTE)
             LOGISTIK -> setOf(LOGISTICS_DETAIL_ROUTE, LOGISTICS_EDIT_ROUTE, de.wanderlogplus.app.maps.ROUTE_MAP_ROUTE, de.wanderlogplus.app.ui.transit.TRANSIT_REPLACE_ROUTE, de.wanderlogplus.app.ui.transit.JOURNEY_CHANGE_ROUTE)
-            MEHR -> setOf(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_CORRECTIONS_ROUTE, NOTES_ROUTE, NOTE_ROUTE, IMPORT_ROUTE, CONFLICTS_ROUTE, SETTINGS_ROUTE, REELS_ROUTE, REEL_ROUTE, de.wanderlogplus.app.ui.more.ACCESS_ROUTE, de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE, de.wanderlogplus.app.ui.more.AI_SETTINGS_ROUTE, de.wanderlogplus.app.ui.more.BALANCES_ROUTE, de.wanderlogplus.app.ui.reels.JOB_ROUTE, de.wanderlogplus.app.ui.reels.JOBS_ROUTE)
+            MEHR -> setOf(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_CORRECTIONS_ROUTE, NOTES_ROUTE, NOTE_ROUTE, IMPORT_ROUTE, CONFLICTS_ROUTE, SETTINGS_ROUTE, REELS_ROUTE, REEL_ROUTE, de.wanderlogplus.app.ui.more.ACCESS_ROUTE, de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE, de.wanderlogplus.app.ui.reels.REEL_MAP_ROUTE, de.wanderlogplus.app.ui.more.AI_SETTINGS_ROUTE, de.wanderlogplus.app.ui.more.BALANCES_ROUTE, de.wanderlogplus.app.ui.reels.JOB_ROUTE, de.wanderlogplus.app.ui.reels.JOBS_ROUTE)
             else -> emptySet()
         }
 }
@@ -1173,6 +1173,7 @@ fun AppNavigation(
                                 onBack = { nav.popBackStack() },
                                 onShowProgress = { nav.navigate(de.wanderlogplus.app.ui.reels.jobRoute(id)) },
                                 onFindPosition = geoSearch?.let { { i -> nav.navigate(de.wanderlogplus.app.ui.reels.reelPositionRoute(id, i)) } },
+                                onShowOnMap = { i -> nav.navigate(de.wanderlogplus.app.ui.reels.reelMapRoute(id, i)) },
                                 onRetry = {
                                     job?.takeIf { it.id == id }?.let { j ->
                                         // The new analysis replaces the failed one on the back stack.
@@ -1182,19 +1183,40 @@ fun AppNavigation(
                             )
                         }
                     }
-                    composable(de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE) { entry ->
+                    composable(de.wanderlogplus.app.ui.reels.REEL_MAP_ROUTE) { entry ->
                         // The reel screen below owns the view model that keeps the picked positions.
-                        val owner = nav.previousBackStackEntry ?: entry
+                        val owner = remember(entry) { runCatching { nav.getBackStackEntry(REEL_ROUTE) }.getOrNull() } ?: entry
+                        val vm: ReelsViewModel = viewModel(factory = reelsViewModelFactory, viewModelStoreOwner = owner)
+                        val id = entry.arguments?.getString("jobId").orEmpty()
+                        val index = entry.arguments?.getString("index")?.toIntOrNull() ?: 0
+                        val job by vm.job.collectAsState()
+                        val positions by vm.positions.collectAsState()
+                        val imported by vm.importedNow.collectAsState()
+                        val c = job?.candidates?.getOrNull(index)?.let { c -> positions[index]?.let { de.wanderlogplus.app.ui.reels.withPosition(c, it) } ?: c }
+                        SyncedScreen(syncStatus, onRefresh, scrollable = false) {
+                            de.wanderlogplus.app.ui.reels.ReelPlaceMapScreen(
+                                candidate = c,
+                                onBack = { nav.popBackStack() },
+                                onChangePosition = if (geoSearch != null && !imported && c != null && c.savedPlaceId == null) {
+                                    { nav.navigate(de.wanderlogplus.app.ui.reels.reelPositionRoute(id, index)) }
+                                } else null,
+                            )
+                        }
+                    }
+                    composable(de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE) { entry ->
+                        // The reel screen owns the view model that keeps the picked positions (the map may lie between).
+                        val owner = remember(entry) { runCatching { nav.getBackStackEntry(REEL_ROUTE) }.getOrNull() } ?: entry
                         val vm: ReelsViewModel = viewModel(factory = reelsViewModelFactory, viewModelStoreOwner = owner)
                         val index = entry.arguments?.getString("index")?.toIntOrNull() ?: 0
                         val job by vm.job.collectAsState()
                         val snap by vm.snapshot.collectAsState()
-                        val c = job?.candidates?.getOrNull(index)
+                        val positions by vm.positions.collectAsState()
+                        val c = job?.candidates?.getOrNull(index)?.let { c -> positions[index]?.let { de.wanderlogplus.app.ui.reels.withPosition(c, it) } ?: c }
                         val geo = geoSearch
                         SyncedScreen(syncStatus, onRefresh, scrollable = false) {
                             if (c != null && geo != null) {
                                 val start = remember(snap) {
-                                    snap?.let { regionCentres(it) }?.values?.takeIf { it.isNotEmpty() }?.let { cs ->
+                                    c.lat?.let { lat -> c.lng?.let { lng -> de.wanderlogplus.app.maps.LatLngD(lat, lng) } } ?: snap?.let { regionCentres(it) }?.values?.takeIf { it.isNotEmpty() }?.let { cs ->
                                         de.wanderlogplus.app.maps.LatLngD(cs.map { it.lat }.average(), cs.map { it.lng }.average())
                                     } ?: de.wanderlogplus.app.maps.LatLngD(36.2, 138.25) // never a world map: its area is no search filter
                                 }
