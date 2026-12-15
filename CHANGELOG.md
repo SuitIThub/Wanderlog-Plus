@@ -3,6 +3,10 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.93.0
+
+- **Reel-Orte auf der Karte:** In der Reel-Auswertung hat jeder Ort mit Position den Knopf „Auf der Karte“. Er öffnet eine Vollbildkarte mit dem Ort als Pin und den Punkten aus der Recherche, darunter Adresse und Lage zur Route. Liegt der Pin falsch, öffnet „Falsch? Position ändern“ die Ortssuche; danach zeigt die Karte die neue Position. Orte ohne Position haben weiter „Position suchen“, das direkt die Ortssuche mit Karte öffnet.
+
 ## 0.92.0
 
 - **Sitzplan für die Boeing 777-300ER von China Airlines:** Die App zeichnet den Plan nach der Sitzplankarte der Airline. Business hat die Reihen 10–23 (ohne 13, 1-2-1), Premium Economy die Reihen 30–37 (2-4-2) und Economy die Reihen 40–72 (ohne 44, 3-4-3), mit Notausgängen und den schmaleren Reihen am Kabinenende. Eure Plätze sind hervorgehoben. Den Plan wählst du beim Bearbeiten des Flugs unter „Sitzplan“ aus.
