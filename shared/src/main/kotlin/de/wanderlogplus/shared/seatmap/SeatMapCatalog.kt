@@ -77,6 +77,24 @@ internal object SeatMapCatalog {
         ),
     )
 
+    private val ci77w = SeatMapModel(
+        "ci-77w", "China Airlines 777-300ER", SeatMapKind.AIRCRAFT, emptyList(),
+        listOf(
+            SeatSection(
+                "Business",
+                rows(10..16, "A|DG|K", skip = setOf(13)) + facilities(6, Facility.EXIT, Facility.EXIT) + rows(20..23, "A|DG|K"),
+            ),
+            SeatSection("Premium Economy", rows(30..37, "AC|DEFG|HK", except = mapOf(37 to "..|DEFG|HK"))),
+            SeatSection(
+                "Economy",
+                listOf(facilities(12, Facility.EXIT, Facility.EXIT)) +
+                    rows(40..54, "ABC|DEFG|HJK", except = mapOf(54 to "A.C|DEFG|..."), skip = setOf(44)) +
+                    facilities(12, Facility.EXIT, Facility.EXIT) +
+                    rows(60..72, "ABC|DEFG|HJK", except = mapOf(60 to "ABC|....|HJK", 70 to "A.C|DEFG|H.K", 71 to "A.C|DEFG|H.K", 72 to "A.C|DEFG|H.K")),
+            ),
+        ),
+    )
+
     private val ciA21n = SeatMapModel(
         "ci-a21n", "China Airlines A321neo", SeatMapKind.AIRCRAFT, listOf("CI 105"),
         listOf(
@@ -116,5 +134,5 @@ internal object SeatMapCatalog {
         ),
     )
 
-    val models: List<SeatMapModel> = listOf(ice4, ciA359, ciA21n, nhA21n, nh789)
+    val models: List<SeatMapModel> = listOf(ice4, ciA359, ci77w, ciA21n, nhA21n, nh789)
 }

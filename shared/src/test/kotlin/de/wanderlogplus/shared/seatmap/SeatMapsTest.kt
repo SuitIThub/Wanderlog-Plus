@@ -47,8 +47,29 @@ class SeatMapsTest {
     }
 
     @Test
+    fun `china airlines 777-300ER follows the airline's chart`() {
+        val b77w = SeatMaps.byKey("ci-77w")!!
+        assertEquals("ci-77w", SeatMaps.modelFor(Flight("f", airlineCode = "CI", number = "999", seatMap = "ci-77w"))?.key)
+        val counts = b77w.sections.associate { s -> s.name to s.rows.sumOf { r -> r.cells.count { it is Cell.SeatCell } } }
+        assertEquals(mapOf("Business" to 40, "Premium Economy" to 62, "Economy" to 256), counts)
+        assertEquals(SeatPosition.WINDOW, SeatMaps.locate(b77w, "11A")!!.position)
+        assertEquals(SeatPosition.AISLE, SeatMaps.locate(b77w, "21D")!!.position)
+        assertNull(SeatMaps.locate(b77w, "13A"))
+        assertEquals(listOf("30C"), SeatMaps.locate(b77w, "30A")!!.neighbours)
+        assertNull(SeatMaps.locate(b77w, "37A"))
+        assertEquals(SeatPosition.MIDDLE, SeatMaps.locate(b77w, "45E")!!.position)
+        assertEquals(SeatPosition.AISLE, SeatMaps.locate(b77w, "45G")!!.position)
+        assertNull(SeatMaps.locate(b77w, "44A"))
+        assertNull(SeatMaps.locate(b77w, "54H"))
+        assertNull(SeatMaps.locate(b77w, "60D"))
+        assertEquals(SeatPosition.WINDOW, SeatMaps.locate(b77w, "71K")!!.position)
+        assertEquals(SeatPosition.AISLE, SeatMaps.locate(b77w, "71H")!!.position)
+        assertNull(SeatMaps.locate(b77w, "71J"))
+    }
+
+    @Test
     fun `catalog is consistent`() {
-        assertEquals(setOf("db-ice4-2kl", "ci-a359", "ci-a21n", "nh-a21n", "nh-789"), SeatMaps.all.map { it.key }.toSet())
+        assertEquals(setOf("db-ice4-2kl", "ci-a359", "ci-77w", "ci-a21n", "nh-a21n", "nh-789"), SeatMaps.all.map { it.key }.toSet())
         SeatMaps.all.forEach { m ->
             val codes = m.sections.flatMap { s -> s.rows.flatMap { r -> r.cells.filterIsInstance<Cell.SeatCell>().map { it.code } } }
             assertEquals(codes.size, codes.toSet().size, "duplicate seats in ${m.key}")

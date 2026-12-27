@@ -1,4 +1,4 @@
-# To-dos: was wir auf der Reise machen wollen (0.92.0)
+# To-dos: was wir auf der Reise machen wollen (0.94.0)
 
 ## Warum
 
