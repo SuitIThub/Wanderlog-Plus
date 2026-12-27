@@ -192,8 +192,9 @@ object WanderlogMapper {
                     tags = b.reactions.keys.toList(),
                     status = if (isDay) PlaceStatus.PLANNED else PlaceStatus.IDEA,
                 )
+                // "points" exists only in the app: an empty list from here would clash with the travellers' own points.
                 val heuristic = !isDay && infoBySection[s.id] == null
-                add(EntityType.SAVED_PLACE, "block:${b.id}", EntityCodec.fields(sp), createOnly = if (heuristic) setOf("regionId") else emptySet())
+                add(EntityType.SAVED_PLACE, "block:${b.id}", EntityCodec.fields(sp) - "points", createOnly = if (heuristic) setOf("regionId") else emptySet())
             }
         }
 

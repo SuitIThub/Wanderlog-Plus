@@ -624,6 +624,9 @@ object ChatContextText {
         if (s.tags.isNotEmpty()) append("Tags: ").append(s.tags.joinToString(", ")).append('\n')
         reservationText(s)?.let { append(it).append('\n') }
         s.worth?.let { append("Einschätzung: ").append(it.name).append(s.worthReason.takeIf { r -> r.isNotBlank() }?.let { r -> " – $r" } ?: "").append('\n') }
+        de.wanderlogplus.shared.model.PlacePoints.all(s.points, s.dossier).takeIf { it.isNotEmpty() }?.let { pts ->
+            append("Punkte vor Ort: ").append(pts.joinToString(" | ", transform = de.wanderlogplus.shared.model.PlacePoints::text)).append('\n')
+        }
         s.dossier?.let { d ->
             if (d.verdict.isNotBlank()) append("Fazit: ").append(d.verdict).append('\n')
             if (d.criteria.isNotEmpty()) append("Kriterien: ").append(d.criteria.joinToString("; ") { "${it.label.ifBlank { it.key }} ${it.score}/5" }).append('\n')

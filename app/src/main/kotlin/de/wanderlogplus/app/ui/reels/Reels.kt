@@ -1,10 +1,16 @@
 package de.wanderlogplus.app.ui.reels
 
 import de.wanderlogplus.app.ui.places.nearestRegion
+import de.wanderlogplus.app.ui.places.pointsJson
 import de.wanderlogplus.client.LocalEditor
 import de.wanderlogplus.client.TripSnapshot
 import de.wanderlogplus.shared.model.PlaceCategory
+import de.wanderlogplus.shared.model.PlaceDossier
+import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoints
+import de.wanderlogplus.shared.query.PlaceMatch
 import de.wanderlogplus.shared.sync.AiJobInfo
+import de.wanderlogplus.shared.sync.EntityType
 import de.wanderlogplus.shared.sync.ReelCandidate
 import de.wanderlogplus.shared.sync.Worth
 import kotlinx.serialization.json.JsonPrimitive
@@ -27,7 +33,14 @@ fun withPosition(c: ReelCandidate, place: de.wanderlogplus.client.GeoPlace): Ree
     nearestAnchor = null,
     positionIssue = null,
     positionSetByHand = true,
+    // Points found around the old position do not belong to the new one.
+    reelPoints = c.reelPoints.map { p ->
+        if (PlacePoints.hasPosition(p) && PlaceMatch.distanceKm(place.lat, place.lng, p.lat, p.lng) > MAX_POINT_KM) p.copy(lat = 0.0, lng = 0.0) else p
+    },
 )
+
+/** A point on site lies at most this far from its place (as on the server). */
+private const val MAX_POINT_KM = 3.0
 
 /** Why a candidate has no position, for the line under it. */
 fun missingPositionText(c: ReelCandidate): String = when (c.positionIssue) {
@@ -151,8 +164,27 @@ fun placeFactItems(tips: List<de.wanderlogplus.shared.sync.ReelTip>, savedFacts:
     }
 }
 
-/** The note after an import: tips into guides and/or infos into places; null when neither. */
-fun importMessage(guideTips: Int, places: Int): String? = when {
+/**
+ * A saved place's candidate with only what the user ticked: the facts when [facts], the picked [points]; those without
+ * a position become facts, so they go into the research as text.
+ */
+fun pickedFor(c: ReelCandidate, facts: Boolean, points: List<PlacePoi>): ReelCandidate {
+    val (located, asText) = points.partition(PlacePoints::hasPosition)
+    return c.copy(reelFacts = (if (facts) c.reelFacts else emptyList()) + asText.map(PlacePoints::text), reelPoints = located)
+}
+
+/** Adds the picked points of already saved places to them; points a place has already are skipped. */
+fun addPoints(editor: LocalEditor, snapshot: TripSnapshot, picked: List<ReelCandidate>) {
+    picked.filter { it.savedPlaceId != null && it.reelPoints.isNotEmpty() }.groupBy { it.savedPlaceId!! }.forEach { (id, cs) ->
+        val own = snapshot.savedPlaces.firstOrNull { it.id == id }?.points ?: return@forEach
+        val all = PlacePoints.add(own, cs.flatMap { it.reelPoints })
+        if (all.size > own.size) editor.set(EntityType.SAVED_PLACE, id, mapOf("points" to pointsJson(all)))
+    }
+}
+
+/** The note after an import: tips into guides, infos into places and/or [points] on site; null when none. */
+fun importMessage(guideTips: Int, places: Int, points: Int = 0): String? = when {
+    guideTips == 0 && places == 0 && points > 0 -> if (points == 1) "1 Punkt vor Ort hinzugefügt" else "$points Punkte vor Ort hinzugefügt"
     guideTips > 0 && places > 0 -> "Die Tipps werden in Guides und Orte übernommen"
     guideTips == 1 -> "Der Tipp wird in die Guides übernommen"
     guideTips > 1 -> "$guideTips Tipps werden in die Guides übernommen"
@@ -161,8 +193,16 @@ fun importMessage(guideTips: Int, places: Int): String? = when {
     else -> null
 }
 
-/** A candidate chosen for import and the region it goes into. */
+/** A candidate chosen for import (its reelPoints are the ticked ones) and the region it goes into. */
 data class ReelPick(val candidate: ReelCandidate, val regionId: String?, val research: Boolean = false)
+
+/** The new place's research with the points that have no position as text; also in reelFacts, so a new research keeps them. */
+private fun dossierOf(c: ReelCandidate): PlaceDossier? {
+    val texts = c.reelPoints.filterNot(PlacePoints::hasPosition).map(PlacePoints::text)
+    if (texts.isEmpty()) return c.dossier
+    val d = c.dossier ?: PlaceDossier()
+    return d.copy(goodToKnow = d.goodToKnow + texts, reelFacts = d.reelFacts + texts)
+}
 
 /** Places with coordinates only: the rest cannot be shown on maps or used for ways. */
 fun importable(c: ReelCandidate) = c.lat != null && c.lng != null && c.savedPlaceId == null
@@ -184,7 +224,8 @@ fun importPicks(editor: LocalEditor, picks: List<ReelPick>, source: String?): Li
             savedExtra = buildMap {
                 c.worth?.let { put("worth", JsonPrimitive(it.name)) }
                 if (c.worthReason.isNotBlank()) put("worthReason", JsonPrimitive(c.worthReason))
-                c.dossier?.let { put("dossier", de.wanderlogplus.app.ui.places.DOSSIER_JSON.encodeToJsonElement(de.wanderlogplus.shared.model.PlaceDossier.serializer(), it)) }
+                dossierOf(c)?.let { put("dossier", de.wanderlogplus.app.ui.places.DOSSIER_JSON.encodeToJsonElement(PlaceDossier.serializer(), it)) }
+                PlacePoints.add(emptyList(), c.reelPoints.filter(PlacePoints::hasPosition)).takeIf { it.isNotEmpty() }?.let { put("points", pointsJson(it)) }
             },
         )
     }

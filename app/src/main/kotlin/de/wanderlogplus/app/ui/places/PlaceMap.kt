@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -54,6 +55,8 @@ import de.wanderlogplus.app.ui.regionColor
 import de.wanderlogplus.client.TripSnapshot
 import de.wanderlogplus.shared.model.Place
 import de.wanderlogplus.shared.model.PlaceDossier
+import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.model.PoiKinds
 
 const val PLACE_MAP_ROUTE = "orte/place/{savedPlaceId}/karte"
@@ -68,12 +71,12 @@ data class PlaceMapPoint(val id: String, val name: String, val lat: Double, val 
 
 private fun hasCoords(lat: Double, lng: Double) = !(lat == 0.0 && lng == 0.0)
 
-/** The place (when it has coordinates) first, then the research's related spots with coordinates. */
-fun placeMapPoints(place: Place?, dossier: PlaceDossier?): List<PlaceMapPoint> = buildList {
+/** The place (when it has coordinates) first, then its points on site with coordinates: the [own] ones, then the research's. */
+fun placeMapPoints(place: Place?, dossier: PlaceDossier?, own: List<PlacePoi> = emptyList()): List<PlaceMapPoint> = buildList {
     if (place != null && hasCoords(place.lat, place.lng)) {
         add(PlaceMapPoint(PLACE_POINT_ID, place.name.ifBlank { "Ort" }, place.lat, place.lng, null))
     }
-    dossier?.pois.orEmpty().forEachIndexed { i, p ->
+    PlacePoints.all(own, dossier).forEachIndexed { i, p ->
         if (hasCoords(p.lat, p.lng)) add(PlaceMapPoint("poi-$i", p.name, p.lat, p.lng, PoiKinds.normalize(p.kind), p.note))
     }
 }
@@ -129,7 +132,7 @@ fun PlaceMapCard(points: List<PlaceMapPoint>, accent: Color, onOpen: () -> Unit,
                 modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
             ) {
                 Text(
-                    if (spots == 1) "+ 1 Punkt aus der Recherche" else "+ $spots Punkte aus der Recherche",
+                    if (spots == 1) "+ 1 Punkt vor Ort" else "+ $spots Punkte vor Ort",
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
@@ -143,12 +146,19 @@ fun PlaceMapCard(points: List<PlaceMapPoint>, accent: Color, onOpen: () -> Unit,
  * explains each symbol, a tap there or on the map centres it.
  */
 @Composable
-fun PlaceMapScreen(snapshot: TripSnapshot, savedPlaceId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaceMapScreen(
+    snapshot: TripSnapshot,
+    savedPlaceId: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** "Punkt hinzufügen"; null hides it. */
+    onAddPoint: (() -> Unit)? = null,
+) {
     val saved = snapshot.savedPlaces.firstOrNull { it.id == savedPlaceId }
     val place = saved?.let { snapshot.places[it.placeId] }
     val region = saved?.regionId?.let { id -> snapshot.regions.firstOrNull { it.id == id } }
     val accent = region?.let { regionColor(it.color) } ?: MaterialTheme.colorScheme.primary
-    val points = remember(place, saved?.dossier) { placeMapPoints(place, saved?.dossier) }
+    val points = remember(place, saved?.dossier, saved?.points) { placeMapPoints(place, saved?.dossier, saved?.points.orEmpty()) }
     var focus by rememberSaveable(savedPlaceId) { mutableStateOf<String?>(null) }
     // Folded at first: the map gets the room; the bar above shows how many points there are.
     var listOpen by rememberSaveable(savedPlaceId) { mutableStateOf(false) }
@@ -164,7 +174,11 @@ fun PlaceMapScreen(snapshot: TripSnapshot, savedPlaceId: String, onBack: () -> U
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (saved != null) onAddPoint?.let {
+                IconButton(onClick = it, modifier = Modifier.testTag("place-map-add")) { Icon(Icons.Filled.Add, contentDescription = "Punkt hinzufügen") }
+            }
         }
         if (points.isEmpty()) {
             Text("Keine Koordinaten für diesen Ort.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

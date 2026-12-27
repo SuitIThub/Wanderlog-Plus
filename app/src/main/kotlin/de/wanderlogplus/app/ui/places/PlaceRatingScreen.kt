@@ -142,7 +142,7 @@ private fun RatingCard(snapshot: TripSnapshot, saved: SavedPlace, me: String, on
         place?.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis) }
         saved.worthReason.takeIf { it.isNotBlank() }?.let { Text("KI: $it", style = MaterialTheme.typography.bodySmall, color = muted) }
         // The place and the spots from the research; a tap opens the full map (hidden without coordinates).
-        val points = androidx.compose.runtime.remember(place, saved.dossier) { placeMapPoints(place, saved.dossier) }
+        val points = androidx.compose.runtime.remember(place, saved.dossier, saved.points) { placeMapPoints(place, saved.dossier, saved.points) }
         val accent = region?.let { de.wanderlogplus.app.ui.regionColor(it.color) } ?: MaterialTheme.colorScheme.primary
         PlaceMapCard(points, accent, { onOpenMap(saved.id) })
         val others = snapshot.votes.filter { it.savedPlaceId == saved.id && it.voter != me && Votes.valid(it) }

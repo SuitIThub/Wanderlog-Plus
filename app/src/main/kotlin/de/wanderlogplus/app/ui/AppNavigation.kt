@@ -149,7 +149,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     val nestedRoutes: Set<String>
         get() = when (this) {
             REISE -> setOf(DAY_ROUTE, DAY_SEARCH_ROUTE, DAY_MAP_ROUTE, de.wanderlogplus.app.ui.transit.TRANSIT_ROUTE, TRIP_PLACE_ROUTE)
-            ORTE -> setOf(REGION_ROUTE, PLACE_ROUTE, PLACES_SEARCH_ROUTE, de.wanderlogplus.app.ui.places.PLACE_RATING_ROUTE, de.wanderlogplus.app.ui.places.PLACE_MAP_ROUTE)
+            ORTE -> setOf(REGION_ROUTE, PLACE_ROUTE, PLACES_SEARCH_ROUTE, de.wanderlogplus.app.ui.places.PLACE_RATING_ROUTE, de.wanderlogplus.app.ui.places.PLACE_MAP_ROUTE, de.wanderlogplus.app.ui.places.PLACE_POINT_ROUTE)
             LOGISTIK -> setOf(LOGISTICS_DETAIL_ROUTE, LOGISTICS_EDIT_ROUTE, de.wanderlogplus.app.maps.ROUTE_MAP_ROUTE, de.wanderlogplus.app.ui.transit.TRANSIT_REPLACE_ROUTE, de.wanderlogplus.app.ui.transit.JOURNEY_CHANGE_ROUTE)
             MEHR -> setOf(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_CORRECTIONS_ROUTE, de.wanderlogplus.app.ui.todos.TODOS_ROUTE, NOTES_ROUTE, NOTE_ROUTE, IMPORT_ROUTE, CONFLICTS_ROUTE, SETTINGS_ROUTE, REELS_ROUTE, REEL_ROUTE, de.wanderlogplus.app.ui.more.ACCESS_ROUTE, de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE, de.wanderlogplus.app.ui.reels.REEL_MAP_ROUTE, de.wanderlogplus.app.ui.more.AI_SETTINGS_ROUTE, de.wanderlogplus.app.ui.more.BALANCES_ROUTE, de.wanderlogplus.app.ui.reels.JOB_ROUTE, de.wanderlogplus.app.ui.reels.JOBS_ROUTE)
             else -> emptySet()
@@ -504,6 +504,10 @@ fun AppNavigation(
                 googleSearch = googleSearch,
                 onLinkGoogle = vm::linkGoogle,
                 onTabelogRequest = vm::tabelogRequest,
+                points = de.wanderlogplus.app.ui.places.PointActions(
+                    onAdd = geoSearch?.let { { nav.navigate(de.wanderlogplus.app.ui.places.placePointRoute(id)) } },
+                    onChange = { old, new -> vm.changePoint(id, old, new) },
+                ),
                 onOpenSibling = onOpenSibling,
             )
         }
@@ -890,7 +894,33 @@ fun AppNavigation(
                     val snap by vm.snapshot.collectAsState()
                     val id = entry.arguments?.getString("savedPlaceId").orEmpty()
                     SyncedScreen(syncStatus, onRefresh, scrollable = false) {
-                        snap?.let { de.wanderlogplus.app.ui.places.PlaceMapScreen(it, id, onBack = { nav.popBackStack() }) }
+                        snap?.let { de.wanderlogplus.app.ui.places.PlaceMapScreen(
+                            it, id, onBack = { nav.popBackStack() },
+                            onAddPoint = geoSearch?.let { { nav.navigate(de.wanderlogplus.app.ui.places.placePointRoute(id)) } },
+                        ) }
+                    }
+                }
+                composable(de.wanderlogplus.app.ui.places.PLACE_POINT_ROUTE) { entry ->
+                    val vm: PlacesViewModel = viewModel(factory = placesViewModelFactory, viewModelStoreOwner = nav.entryOrNull(Tab.ORTE.route) ?: entry)
+                    val snap by vm.snapshot.collectAsState()
+                    val id = entry.arguments?.getString("savedPlaceId").orEmpty()
+                    val geo = geoSearch
+                    ErrorSnack(vm.error, vm::consumeError, snackbar)
+                    SyncedScreen(syncStatus, onRefresh, scrollable = false) {
+                        val s = snap
+                        if (s != null && geo != null) {
+                            val start = remember(id) { de.wanderlogplus.app.ui.places.pointSearchStart(s, id) }
+                            val model = rememberPlaceSearchModel(
+                                search = { q, near, bbox -> (placeFinder ?: de.wanderlogplus.client.PlaceFinder(null, geo)).search(q, near, bbox) },
+                                lookup = { lat, lng -> geo.reverse(lat, lng) },
+                                home = start,
+                            )
+                            de.wanderlogplus.app.ui.places.PlacePointAddScreen(
+                                model, start,
+                                onSave = { p -> vm.addPoint(id, p); nav.popBackStack() },
+                                onBack = { nav.popBackStack() },
+                            )
+                        }
                     }
                 }
                 composable(de.wanderlogplus.app.ui.places.PLACE_RATING_ROUTE) { entry ->

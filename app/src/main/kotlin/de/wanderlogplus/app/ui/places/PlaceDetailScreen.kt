@@ -179,6 +179,8 @@ fun PlaceDetailScreen(
     onOpenSibling: ((savedPlaceId: String) -> Unit)? = null,
     /** Asks the server to (re)load Tabelog, with a link set by hand or null; null hides "Aktualisieren"/"Link setzen". */
     onTabelogRequest: ((placeId: String, url: String?) -> Unit)? = null,
+    /** Adding, changing and deleting own points on site; null shows them only. */
+    points: PointActions? = null,
 ) {
     val saved = snapshot.savedPlaces.firstOrNull { it.id == savedPlaceId }
     val place = saved?.let { snapshot.places[it.placeId] }
@@ -310,8 +312,8 @@ fun PlaceDetailScreen(
 
                 PlaceInfoTab(place, accent, today, saved)
                 if (onOpenMap != null) {
-                    val points = remember(place, saved.dossier) { placeMapPoints(place, saved.dossier) }
-                    PlaceMapCard(points, accent, onOpenMap, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp))
+                    val mapPoints = remember(place, saved.dossier, saved.points) { placeMapPoints(place, saved.dossier, saved.points) }
+                    PlaceMapCard(mapPoints, accent, onOpenMap, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp))
                 }
 
                 de.wanderlogplus.app.ui.guides.LocalOpenGuide.current?.let { open ->
@@ -337,7 +339,7 @@ fun PlaceDetailScreen(
 
             }
             TAB_ASSESS -> PlaceAssessmentTab(saved, accent, research)
-            TAB_RESEARCH -> PlaceResearchTab(saved, accent, research)
+            TAB_RESEARCH -> PlaceResearchTab(saved, accent, research, points)
             TAB_PHOTOS -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val picking = choosingImage && onSetHeaderImage != null
                 if (picking) {

@@ -53,7 +53,7 @@ class PlaceMapTest {
             }
         }
         rule.onNodeWithTag("place-map-card").assertExists()
-        rule.onNodeWithText("+ 2 Punkte aus der Recherche").assertExists()
+        rule.onNodeWithText("+ 2 Punkte vor Ort").assertExists()
         rule.onNodeWithTag("place-map-fullscreen").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, opened)
     }

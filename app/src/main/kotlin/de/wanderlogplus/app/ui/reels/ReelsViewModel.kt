@@ -132,7 +132,7 @@ class ReelsViewModel(
         picks: List<ReelPick>,
         tips: List<de.wanderlogplus.shared.sync.ReelTip>,
         source: String?,
-        /** Already saved places whose reel facts go into their research. */
+        /** Already saved places whose reel facts go into their research and whose reelPoints are added to them. */
         savedFacts: List<de.wanderlogplus.shared.sync.ReelCandidate> = emptyList(),
     ) {
         if (imported.contains(jobId) || (picks.isEmpty() && tips.isEmpty() && savedFacts.isEmpty())) return
@@ -144,10 +144,11 @@ class ReelsViewModel(
                 if (guideTips.isNotEmpty() && !startTips(guideTips)) return@launch
                 if (factItems.isNotEmpty() && !startPlaceFacts(factItems)) return@launch
                 var ids: List<String> = emptyList()
-                if (picks.isNotEmpty()) edit { e, _ -> ids = importPicks(e, picks, source); Unit }
+                val points = savedFacts.sumOf { it.reelPoints.size }
+                if (picks.isNotEmpty() || points > 0) edit { e, s -> ids = importPicks(e, picks, source); addPoints(e, s, savedFacts) }
                 imported.add(jobId)
                 _importedNow.value = true
-                importMessage(guideTips.size, factItems.size)?.let { _message.value = it }
+                importMessage(guideTips.size, factItems.size, points)?.let { _message.value = it }
                 // "Trotzdem importieren": the place was skipped as a duplicate, so it is researched now (the server
                 // waits until the sync has brought it over).
                 val kept = picks.filter { importable(it.candidate) }
