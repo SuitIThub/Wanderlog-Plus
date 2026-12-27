@@ -14,11 +14,10 @@ import de.wanderlogplus.client.GeoPlace
 import de.wanderlogplus.client.InMemoryOutbox
 import de.wanderlogplus.client.LocalEditor
 import de.wanderlogplus.client.TripSnapshot
-import de.wanderlogplus.shared.model.EntityCodec
 import de.wanderlogplus.shared.model.PlaceDossier
 import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoint
 import de.wanderlogplus.shared.model.PoiKinds
-import de.wanderlogplus.shared.model.SavedPlace
 import de.wanderlogplus.shared.sync.EntityType
 import de.wanderlogplus.shared.sync.HlcClock
 import de.wanderlogplus.shared.sync.InMemoryEntityStore
@@ -43,8 +42,13 @@ class PlacePointsUiTest {
     private val found = PlacePoi("Nordtor", PoiKinds.ENTRANCE, 35.022, 135.782)
 
     private fun trip(points: List<PlacePoi> = emptyList(), dossier: PlaceDossier? = null) = Fixtures.trip().let { s ->
-        s.copy(savedPlaces = s.savedPlaces.map { if (it.id == "s-tempel") it.copy(points = points, dossier = dossier) else it })
+        s.copy(
+            savedPlaces = s.savedPlaces.map { if (it.id == "s-tempel") it.copy(dossier = dossier) else it },
+            placePoints = points.map { point(it) } + PlacePoint("other", "s-nudel", "Anderswo"),
+        )
     }
+
+    private fun point(p: PlacePoi) = PlacePoint("id-" + p.name, "s-tempel").with(p)
 
     private fun show(snap: TripSnapshot, points: PointActions?) = rule.setContent {
         WanderlogPlusTheme { PlaceDetailScreen(snap, "s-tempel", onBack = {}, onSaveNote = { _, _ -> }, onSetStatus = { _, _ -> }, points = points) }
@@ -62,7 +66,7 @@ class PlacePointsUiTest {
     }
 
     @Test fun onlyOwnPointsCanBeChanged() {
-        val changes = mutableListOf<Pair<PlacePoi, PlacePoi?>>()
+        val changes = mutableListOf<Pair<PlacePoint, PlacePoi?>>()
         show(trip(listOf(own), PlaceDossier(pois = listOf(found))), PointActions(null) { o, n -> changes += o to n })
         click("tab-research")
         rule.onNodeWithText("🚪 Nordtor (Eingang)").assertExists()
@@ -70,7 +74,7 @@ class PlacePointsUiTest {
         click("point-edit-0")
         rule.onNodeWithTag("point-note").performTextInput("nur bar")
         click("point-save")
-        assertEquals(own to own.copy(note = "nur bar"), changes.single())
+        assertEquals(point(own) to own.copy(note = "nur bar"), changes.single())
         click("point-edit-0")
         click("point-delete")
         assertEquals(1, changes.size) // asks first
@@ -89,19 +93,25 @@ class PlacePointsUiTest {
         assertEquals(PlacePoi("Bus nach oben", PoiKinds.STATION, 35.019, 135.779), saved)
     }
 
-    @Test fun viewModelWritesOnlyThePoints() {
+    @Test fun viewModelWritesSinglePoints() {
         val store = InMemoryEntityStore()
         val editor = LocalEditor(store, InMemoryOutbox(), HlcClock("dev", now = { 1000L }))
-        var snap = trip(listOf(own))
-        val vm = PlacesViewModel({ MutableStateFlow<TripSnapshot?>(snap) }, { it(editor, snap) }, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
-        fun stored() = store.get(EntityType.SAVED_PLACE, "s-tempel")!!.also { assertEquals(setOf("points"), it.fields.keys) }.let { EntityCodec.decode<SavedPlace>(it).points }
+        fun points() = TripSnapshot.from(store.all()).pointsFor("s-tempel")
+        val vm = PlacesViewModel(
+            { MutableStateFlow<TripSnapshot?>(trip()) }, { it(editor, trip().copy(placePoints = points())) }, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        )
+        vm.addPoint("s-tempel", own)
         vm.addPoint("s-tempel", found)
-        assertEquals(listOf(own, found), stored())
-        snap = trip(listOf(own, found))
-        vm.changePoint("s-tempel", own, own.copy(name = "Teehaus"))
-        assertEquals(listOf("Teehaus", "Nordtor"), stored().map { it.name })
-        vm.changePoint("s-tempel", found, null)
-        assertEquals(listOf(own), stored())
+        assertEquals(listOf(found, own), points().map { it.poi })
+        assertEquals(null, store.get(EntityType.SAVED_PLACE, "s-tempel"))
+        vm.changePoint(points().last(), own.copy(name = "Teehaus"))
+        assertEquals(listOf("Nordtor", "Teehaus"), points().map { it.name })
+        vm.changePoint(points().first(), null)
+        assertEquals(listOf("Teehaus"), points().map { it.name })
+        // The old name and position are free again, the renamed point stays.
+        vm.addPoint("s-tempel", own)
+        vm.addPoint("s-tempel", found)
+        assertEquals(listOf("Nordtor", "Teehaus", "Teestand"), points().map { it.name })
     }
 
     @Test fun mapShowsOwnPointsAndOffersToAddOne() {

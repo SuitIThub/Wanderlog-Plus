@@ -127,19 +127,6 @@ class ReimportMergerTest {
     }
 
     @Test
-    fun `own points of a place never clash with an import`() {
-        val s = snapshot()
-        run(s)
-        val f1 = savedFor(s, "PID_F1")
-        val points = EntityCodec.fields(SavedPlace("", points = listOf(de.wanderlogplus.shared.model.PlacePoi("Nordtor", lat = 35.0, lng = 135.0)))).getValue("points")
-        appSet(f1, "points", points)
-        val r = run(s)
-        assertEquals(points, rec(f1).value("points"))
-        assertEquals(0, r.stats.conflicts)
-        assertTrue(r.changes.isEmpty())
-    }
-
-    @Test
     fun `conflict is recorded`() {
         val s = snapshot()
         run(s)
@@ -239,6 +226,19 @@ class ReimportMergerTest {
         run(s)
         assertEquals(JsonPrimitive(false), rec(f1).value("_removedInSource"))
         assertTrue(run(s).changes.isEmpty())
+    }
+
+    @Test
+    fun `removed place with own points is flagged`() {
+        val s = snapshot()
+        run(s)
+        val f1 = savedFor(s, "PID_F1")
+        val point = de.wanderlogplus.shared.model.PlacePoint("pt", f1.id, "Nordtor")
+        EntityCodec.fields(point).forEach { (k, v) -> store.applyChanges(listOf(app.change(EntityType.PLACE_POINT, "pt", k, v))) }
+        val r = run(s.without(f1))
+        assertFalse(rec(f1).isDeleted)
+        assertTrue(r.stats.flaggedRemoved >= 1)
+        assertFalse(store.get(EntityType.PLACE_POINT, "pt")!!.isDeleted)
     }
 
     @Test

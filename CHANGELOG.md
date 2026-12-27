@@ -7,8 +7,9 @@ App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel 
 
 - **Punkte vor Ort aus Reels:** Zeigt ein Reel eine bestimmte Stelle an einem Ort (Eingang, Aussichtspunkt, versteckte Ecke, Stand), schlägt die Auswertung sie als „Punkt vor Ort“ vor – auch für Orte, die ihr schon gespeichert habt. Jeder Punkt lässt sich einzeln abwählen und landet erst mit „Übernehmen“ am Ort und auf seiner Karte. Findet sich keine Position, kommt der Punkt als Text in die Recherche.
 - **Eigene Punkte vor Ort:** Im Ort unter „Recherche“ und auf der großen Karte legt „Punkt hinzufügen“ (auf der Karte das Plus) selbst einen Punkt an: suchen oder lange auf die Karte drücken, dann Name, Art und Notiz. Mit dem Stift lässt er sich ändern oder löschen.
-- **Bleiben erhalten:** Eigene Punkte und Punkte aus Reels überstehen „Neu recherchieren“. Steht derselbe Punkt auch in der Recherche, erscheint er nur einmal. Auch der Chat kennt die Punkte vor Ort.
-- **Wichtig:** Für Punkte aus Reels muss der Server neu gebaut sein (`docker compose up -d --build`). Reels, die vorher ausgewertet wurden, enthalten noch keine Punkte.
+- **Bleiben erhalten:** Eigene Punkte und Punkte aus Reels überstehen „Neu recherchieren“. Legt ihr beide ohne Netz am selben Ort Punkte an, sind nach dem Abgleich alle da. Steht derselbe Punkt auch in der Recherche, erscheint er nur einmal. Auch der Chat kennt die Punkte vor Ort.
+- **Nach dem Update nichts mehr verpassen:** Eine ältere App überspringt beim Abgleich, was sie noch nicht kennt. Nach einem Update liest die App jetzt einmal alles neu vom Server. So tauchen auch To-dos auf, die auf einem Handy mit alter Version gefehlt haben.
+- **Wichtig:** Punkte vor Ort sind ein neuer gemeinsamer Datentyp – erst den Server neu bauen (`docker compose up -d --build`), dann die App auf beiden Handys aktualisieren. Reels, die vorher ausgewertet wurden, enthalten noch keine Punkte.
 
 ## 0.94.0
 

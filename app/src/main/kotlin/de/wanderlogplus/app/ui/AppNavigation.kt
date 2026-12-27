@@ -506,7 +506,7 @@ fun AppNavigation(
                 onTabelogRequest = vm::tabelogRequest,
                 points = de.wanderlogplus.app.ui.places.PointActions(
                     onAdd = geoSearch?.let { { nav.navigate(de.wanderlogplus.app.ui.places.placePointRoute(id)) } },
-                    onChange = { old, new -> vm.changePoint(id, old, new) },
+                    onChange = { old, new -> vm.changePoint(old, new) },
                 ),
                 onOpenSibling = onOpenSibling,
             )

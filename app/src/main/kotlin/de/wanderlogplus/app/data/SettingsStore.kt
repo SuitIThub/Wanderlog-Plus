@@ -156,6 +156,10 @@ class SettingsStore(context: Context) : SyncStateStore {
         get() = prefs.getBoolean("pendingReset", false)
         set(v) { prefs.edit().putBoolean("pendingReset", v).commit() }
 
+    override var pulledTypes: String?
+        get() = prefs.getString("pulledTypes", null)
+        set(v) = putString("pulledTypes", v, commit = true)
+
     private fun putString(key: String, v: String?, commit: Boolean = false) {
         val e = prefs.edit().apply { if (v == null) remove(key) else putString(key, v) }
         if (commit) e.commit() else e.apply()

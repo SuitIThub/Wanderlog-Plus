@@ -1,7 +1,6 @@
 package de.wanderlogplus.app.ui.reels
 
 import de.wanderlogplus.app.ui.places.nearestRegion
-import de.wanderlogplus.app.ui.places.pointsJson
 import de.wanderlogplus.client.LocalEditor
 import de.wanderlogplus.client.TripSnapshot
 import de.wanderlogplus.shared.model.PlaceCategory
@@ -10,7 +9,6 @@ import de.wanderlogplus.shared.model.PlacePoi
 import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.query.PlaceMatch
 import de.wanderlogplus.shared.sync.AiJobInfo
-import de.wanderlogplus.shared.sync.EntityType
 import de.wanderlogplus.shared.sync.ReelCandidate
 import de.wanderlogplus.shared.sync.Worth
 import kotlinx.serialization.json.JsonPrimitive
@@ -176,9 +174,9 @@ fun pickedFor(c: ReelCandidate, facts: Boolean, points: List<PlacePoi>): ReelCan
 /** Adds the picked points of already saved places to them; points a place has already are skipped. */
 fun addPoints(editor: LocalEditor, snapshot: TripSnapshot, picked: List<ReelCandidate>) {
     picked.filter { it.savedPlaceId != null && it.reelPoints.isNotEmpty() }.groupBy { it.savedPlaceId!! }.forEach { (id, cs) ->
-        val own = snapshot.savedPlaces.firstOrNull { it.id == id }?.points ?: return@forEach
-        val all = PlacePoints.add(own, cs.flatMap { it.reelPoints })
-        if (all.size > own.size) editor.set(EntityType.SAVED_PLACE, id, mapOf("points" to pointsJson(all)))
+        if (snapshot.savedPlaces.none { it.id == id }) return@forEach
+        val own = snapshot.pointsFor(id).map { it.poi }
+        editor.addPoints(id, PlacePoints.add(own, cs.flatMap { it.reelPoints }).drop(own.size), snapshot.placePoints)
     }
 }
 
@@ -225,7 +223,6 @@ fun importPicks(editor: LocalEditor, picks: List<ReelPick>, source: String?): Li
                 c.worth?.let { put("worth", JsonPrimitive(it.name)) }
                 if (c.worthReason.isNotBlank()) put("worthReason", JsonPrimitive(c.worthReason))
                 dossierOf(c)?.let { put("dossier", de.wanderlogplus.app.ui.places.DOSSIER_JSON.encodeToJsonElement(PlaceDossier.serializer(), it)) }
-                PlacePoints.add(emptyList(), c.reelPoints.filter(PlacePoints::hasPosition)).takeIf { it.isNotEmpty() }?.let { put("points", pointsJson(it)) }
             },
-        )
+        ).also { id -> editor.addPoints(id, PlacePoints.add(emptyList(), c.reelPoints.filter(PlacePoints::hasPosition))) }
     }

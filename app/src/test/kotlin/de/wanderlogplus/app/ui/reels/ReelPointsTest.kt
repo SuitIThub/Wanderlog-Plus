@@ -17,6 +17,7 @@ import de.wanderlogplus.client.TripSnapshot
 import de.wanderlogplus.shared.model.EntityCodec
 import de.wanderlogplus.shared.model.PlaceDossier
 import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoint
 import de.wanderlogplus.shared.model.PoiKinds
 import de.wanderlogplus.shared.model.SavedPlace
 import de.wanderlogplus.shared.sync.AiJobInfo
@@ -47,9 +48,8 @@ class ReelPointsTest {
     private val saved = ReelCandidate("Alter Bergtempel", lat = 35.02, lng = 135.78, onRoute = true, savedPlaceId = "s-tempel", reelPoints = listOf(view, gate, lost))
     private val new = ReelCandidate("Neuer Schrein", lat = 35.03, lng = 135.79, onRoute = true, reelPoints = listOf(view, lost))
 
-    private fun trip(points: List<PlacePoi> = emptyList()) = Fixtures.trip().let { s ->
-        s.copy(savedPlaces = s.savedPlaces.map { if (it.id == "s-tempel") it.copy(points = points) else it })
-    }
+    private fun trip(points: List<PlacePoi> = emptyList()) =
+        Fixtures.trip().copy(placePoints = points.map { PlacePoint("id-" + it.name, "s-tempel").with(it) })
 
     private val store = InMemoryEntityStore()
     private val editor = LocalEditor(store, InMemoryOutbox(), HlcClock("dev", now = { 1000L }))
@@ -94,9 +94,8 @@ class ReelPointsTest {
             override fun add(id: String) { imported += id }
         }, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         vm.import("j", emptyList(), emptyList(), null, listOf(pickedFor(saved, false, listOf(view, gate))))
-        val r = store.get(EntityType.SAVED_PLACE, "s-tempel")!!
-        assertEquals(setOf("points"), r.fields.keys)
-        assertEquals(listOf(gate, view), EntityCodec.decode<SavedPlace>(r).points)
+        assertEquals(setOf(EntityType.PLACE_POINT), store.all().map { it.type }.toSet())
+        assertEquals(listOf(view), TripSnapshot.from(store.all()).pointsFor("s-tempel").map { it.poi })
         assertTrue("j" in imported)
         assertEquals("2 Punkte vor Ort hinzugefügt", vm.message.value)
     }
@@ -105,7 +104,7 @@ class ReelPointsTest {
         val c = new.copy(dossier = PlaceDossier(goodToKnow = listOf("Alt"), researchedAt = 5))
         val id = importPicks(editor, listOf(ReelPick(c, null)), null).single()
         val s = EntityCodec.decode<SavedPlace>(store.get(EntityType.SAVED_PLACE, id)!!)
-        assertEquals(listOf(view), s.points)
+        assertEquals(listOf(view), TripSnapshot.from(store.all()).pointsFor(id).map { it.poi })
         assertEquals(listOf("Alt", "Geheimgang (Versteckte Ecke): hinter der Glocke"), s.dossier!!.goodToKnow)
         assertEquals(1, s.dossier!!.reelFacts.size)
     }

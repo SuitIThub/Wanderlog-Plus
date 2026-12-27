@@ -20,6 +20,9 @@ interface SyncStateStore {
 
     /** Set by [SyncEngine.resetLocalCursor]; consumed by the next sync. */
     var pendingReset: Boolean
+
+    /** The record types this app knew when it last pulled (see [SyncEngine]); null before 0.95.0. */
+    var pulledTypes: String?
 }
 
 class InMemoryOutbox : Outbox {
@@ -47,4 +50,5 @@ class InMemorySyncState : SyncStateStore {
     override var lastSyncAt: Long? = null
     override var lastError: String? = null
     override var pendingReset: Boolean = false
+    override var pulledTypes: String? = null
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.wanderlogplus.app.ui.trip.EditFn
 import de.wanderlogplus.client.TripSnapshot
+import de.wanderlogplus.shared.model.EntityCodec
 import de.wanderlogplus.shared.model.PlaceCategory
 import de.wanderlogplus.shared.model.PlaceStatus
 import de.wanderlogplus.shared.sync.EntityType
@@ -15,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import de.wanderlogplus.shared.model.PlaceDossier
 import de.wanderlogplus.shared.model.PlacePoi
-import de.wanderlogplus.shared.model.PlacePoints
+import de.wanderlogplus.shared.model.PlacePoint
 import de.wanderlogplus.shared.sync.AssessConfig
 import de.wanderlogplus.shared.sync.DossierResult
 import kotlinx.serialization.json.Json
@@ -392,15 +393,13 @@ class PlacesViewModel(
     fun setLinks(savedPlaceId: String, links: List<de.wanderlogplus.shared.model.CustomLink>) =
         write { e, _ -> e.set(EntityType.SAVED_PLACE, savedPlaceId, mapOf("links" to kotlinx.serialization.json.Json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(de.wanderlogplus.shared.model.CustomLink.serializer()), links))) }
 
-    /** Adds an own point on site (unless the place has it already). */
-    fun addPoint(savedPlaceId: String, point: PlacePoi) = changePoints(savedPlaceId) { PlacePoints.add(it, listOf(point)) }
+    /** Adds an own point on site. */
+    fun addPoint(savedPlaceId: String, point: PlacePoi) = write { e, s -> e.addPoints(savedPlaceId, listOf(point), s.placePoints) }
 
-    /** Replaces the own point [old] by [new]; null deletes it. */
-    fun changePoint(savedPlaceId: String, old: PlacePoi, new: PlacePoi?) =
-        changePoints(savedPlaceId) { l -> l.mapNotNull { if (it == old) new else it } }
-
-    private fun changePoints(savedPlaceId: String, change: (List<PlacePoi>) -> List<PlacePoi>) = write { e, s ->
-        s.savedPlaces.firstOrNull { it.id == savedPlaceId }?.let { e.set(EntityType.SAVED_PLACE, savedPlaceId, mapOf("points" to pointsJson(change(it.points)))) }
+    /** Gives the own point [old] the values of [new] (only changed ones are written); null deletes it. */
+    fun changePoint(old: PlacePoint, new: PlacePoi?) = write { e, _ ->
+        if (new == null) e.delete(EntityType.PLACE_POINT, old.id)
+        else e.setChanged(EntityType.PLACE_POINT, old.id, EntityCodec.fields(old), EntityCodec.fields(old.with(new)))
     }
 
     fun setReserved(savedPlaceId: String, reserved: Boolean) =
@@ -421,10 +420,6 @@ const val MAX_RESEARCH = 300
 const val MAX_OFFLINE_MILLIS = 30 * 60_000L
 
 internal val DOSSIER_JSON = Json { encodeDefaults = false }
-
-/** The value of [SavedPlace.points][de.wanderlogplus.shared.model.SavedPlace.points] as stored. */
-internal fun pointsJson(points: List<PlacePoi>): JsonElement =
-    DOSSIER_JSON.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PlacePoi.serializer()), points)
 
 /** "Ort wird recherchiert …" or "Recherche: 3 von 12 Orten …". */
 fun researchProgress(done: Int, total: Int): String =

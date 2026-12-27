@@ -38,6 +38,7 @@ import de.wanderlogplus.app.ui.reels.worthTone
 import de.wanderlogplus.shared.model.Criteria
 import de.wanderlogplus.shared.model.CriterionScore
 import de.wanderlogplus.shared.model.PlaceDossier
+import de.wanderlogplus.shared.model.PlacePoint
 import de.wanderlogplus.shared.model.SavedPlace
 import java.time.Instant
 import java.time.ZoneId
@@ -140,7 +141,7 @@ private fun ScoreBar(score: Int, accent: Color) {
 
 /** Tab "Recherche": insider tips, hidden spots, good to know, tips, warnings, the points on site and the sources. */
 @Composable
-internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: ResearchAction?, points: PointActions? = null) {
+internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: ResearchAction?, ownPoints: List<PlacePoint> = emptyList(), points: PointActions? = null) {
     val d = saved.dossier
     Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("place-research"),
@@ -160,7 +161,7 @@ internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: Research
                 Modifier.padding(top = 8.dp),
             )
             action?.let { ResearchButton(it, again = false) }
-            PlacePointsSection(saved, accent, points)
+            PlacePointsSection(ownPoints, saved.dossier, accent, points)
             return@Column
         }
         researchedLabel(d)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -177,7 +178,7 @@ internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: Research
                 }
             }
         }
-        PlacePointsSection(saved, accent, points)
+        PlacePointsSection(ownPoints, saved.dossier, accent, points)
         if (sources.isNotEmpty()) {
             val uri = LocalUriHandler.current
             SectionLabel("Quellen", color = accent)

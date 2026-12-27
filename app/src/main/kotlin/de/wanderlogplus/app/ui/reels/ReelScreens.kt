@@ -175,8 +175,8 @@ fun ReelJobScreen(
     // away) and points the saved place has already.
     val pointsPicked = remember(job?.id, candidates.size) { mutableStateMapOf<Pair<Int, Int>, Boolean>() }
     fun hasPoint(i: Int, k: Int): Boolean {
-        val saved = candidates[i].savedPlaceId?.let { id -> snapshot?.savedPlaces?.firstOrNull { it.id == id } } ?: return false
-        return saved.points.any { PlacePoints.same(it, candidates[i].reelPoints[k]) }
+        val own = candidates[i].savedPlaceId?.let { snapshot?.pointsFor(it) }.orEmpty()
+        return own.any { PlacePoints.same(it.poi, candidates[i].reelPoints[k]) }
     }
     fun pointPicked(i: Int, k: Int) = !hasPoint(i, k) && (pointsPicked[i to k] ?: (candidates[i].main || candidates[i].savedPlaceId == null))
     fun pickedPoints(i: Int) = candidates[i].reelPoints.filterIndexed { k, _ -> pointPicked(i, k) }

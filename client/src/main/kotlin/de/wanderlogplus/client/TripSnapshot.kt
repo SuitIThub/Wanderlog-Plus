@@ -41,7 +41,11 @@ data class TripSnapshot(
     val transitFavorites: List<de.wanderlogplus.shared.model.TransitFavorite> = emptyList(),
     /** What the travellers want to do on the trip ([Todos] sorts them). */
     val todos: List<Todo> = emptyList(),
+    /** The travellers' own points on site of every place; [pointsFor] has those of one. */
+    val placePoints: List<PlacePoint> = emptyList(),
 ) {
+    fun pointsFor(savedPlaceId: String): List<PlacePoint> = PlacePoints.of(savedPlaceId, placePoints)
+
     /** Files of an entity (tickets, PDFs …), without the gallery photos. */
     fun attachmentsFor(type: EntityType, id: String): List<Attachment> =
         attachments.filter { it.targetType == type && it.targetId == id && it.kind != PHOTO }.sortedWith(compareBy({ it.fileName }, { it.id }))
@@ -87,6 +91,7 @@ data class TripSnapshot(
                 votes = decoded(EntityType.VOTE) { EntityCodec.decode<de.wanderlogplus.shared.model.Vote>(it) },
                 transitFavorites = decoded(EntityType.TRANSIT_FAVORITE) { EntityCodec.decode<de.wanderlogplus.shared.model.TransitFavorite>(it) },
                 todos = decoded(EntityType.TODO) { EntityCodec.decode<Todo>(it) },
+                placePoints = decoded(EntityType.PLACE_POINT) { EntityCodec.decode<PlacePoint>(it) },
             )
         }
 

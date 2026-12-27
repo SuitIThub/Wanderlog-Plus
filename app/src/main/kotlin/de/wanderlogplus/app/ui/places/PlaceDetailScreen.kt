@@ -212,6 +212,7 @@ fun PlaceDetailScreen(
         return
     }
 
+    val ownPoints = remember(snapshot.placePoints, saved.id) { snapshot.pointsFor(saved.id) }
     val fileCount = snapshot.attachmentsFor(EntityType.SAVED_PLACE, saved.id).size
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("place-detail")) {
@@ -312,7 +313,7 @@ fun PlaceDetailScreen(
 
                 PlaceInfoTab(place, accent, today, saved)
                 if (onOpenMap != null) {
-                    val mapPoints = remember(place, saved.dossier, saved.points) { placeMapPoints(place, saved.dossier, saved.points) }
+                    val mapPoints = remember(place, saved.dossier, ownPoints) { placeMapPoints(place, saved.dossier, ownPoints.map { it.poi }) }
                     PlaceMapCard(mapPoints, accent, onOpenMap, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp))
                 }
 
@@ -339,7 +340,7 @@ fun PlaceDetailScreen(
 
             }
             TAB_ASSESS -> PlaceAssessmentTab(saved, accent, research)
-            TAB_RESEARCH -> PlaceResearchTab(saved, accent, research, points)
+            TAB_RESEARCH -> PlaceResearchTab(saved, accent, research, ownPoints, points)
             TAB_PHOTOS -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val picking = choosingImage && onSetHeaderImage != null
                 if (picking) {
@@ -412,7 +413,7 @@ fun PlaceDetailScreen(
                 Text(
                     "Der Ort verschwindet aus der Sammlung" +
                         (if (days > 0) " und aus dem Programm von ${if (days == 1) "einem Tag" else "$days Tagen"}." else ".") +
-                        " Notiz, Recherche und eigene Fotos des Orts gehen dabei verloren.",
+                        " Notiz, Recherche, eigene Punkte und Fotos des Orts gehen dabei verloren.",
                 )
             },
             confirmButton = {

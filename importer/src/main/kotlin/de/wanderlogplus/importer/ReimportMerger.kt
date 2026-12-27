@@ -143,7 +143,9 @@ class ReimportMerger(private val clock: HlcClock) {
 
         // Decide the non-place records first, so a place can tell which referrers survive this very pass.
         val missing = store.all().filter { it.isFromWanderlog() && (it.type to it.id) !in seen && !it.isDeleted }
-        val toDelete = missing.filter { it.type != EntityType.PLACE && !it.isEdited() }.map { it.type to it.id }.toSet()
+        // A place with own points on site counts as edited.
+        val withPoints = store.all(EntityType.PLACE_POINT).filter { !it.isDeleted }.mapNotNull { (it.get("savedPlaceId") as? JsonPrimitive)?.content }.toSet()
+        val toDelete = missing.filter { it.type != EntityType.PLACE && !it.isEdited() && !(it.type == EntityType.SAVED_PLACE && it.id in withPoints) }.map { it.type to it.id }.toSet()
         val referenced = HashSet<String>()
         for (rec in store.all()) {
             if (rec.type !in REFERRERS || rec.isDeleted || (rec.type to rec.id) in toDelete) continue

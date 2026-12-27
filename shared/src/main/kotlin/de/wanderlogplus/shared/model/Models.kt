@@ -89,8 +89,6 @@ data class SavedPlace(
     val headerImage: String? = null,
     /** Own links shown as buttons on the page (tickets, booking, info). */
     val links: List<CustomLink> = emptyList(),
-    /** Own points on site, added by hand or taken over from a reel; a research never touches them (see [PlacePoints]). */
-    val points: List<PlacePoi> = emptyList(),
 )
 
 @Serializable
