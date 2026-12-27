@@ -17,7 +17,11 @@ import de.wanderlogplus.shared.model.Trip
 import de.wanderlogplus.shared.query.PlaceMatch
 import de.wanderlogplus.shared.guide.GuideMatch
 import de.wanderlogplus.shared.guide.GuideTopics
+import de.wanderlogplus.shared.model.GuideTarget
 import de.wanderlogplus.shared.model.GuideTargetType
+import de.wanderlogplus.shared.model.Todo
+import de.wanderlogplus.shared.model.Todos
+import de.wanderlogplus.shared.sync.ChatTodo
 import de.wanderlogplus.shared.query.TripQueries
 import de.wanderlogplus.shared.query.isOpenOn
 import de.wanderlogplus.shared.sync.ChatCard
@@ -66,6 +70,7 @@ class ChatTrip(
     /** Weather by date (forecast or climate average); empty when unknown. */
     val weather: Map<String, DayWeather> = emptyMap(),
     val guides: List<de.wanderlogplus.shared.model.Guide> = emptyList(),
+    val todos: List<Todo> = emptyList(),
 ) {
     /** The trip's saved places a reel tip may go to (not dropped), with their region as city. */
     fun placeRefs(): List<PlaceRef> = saved.filter { it.status != de.wanderlogplus.shared.model.PlaceStatus.DROPPED }.mapNotNull { s ->
@@ -74,7 +79,7 @@ class ChatTrip(
     }.take(MAX_PLACE_REFS)
 
     fun withWeather(w: TripWeather): ChatTrip =
-        ChatTrip(trip, regions, places, saved, stays, days, dayItems, flights, trains, w.days.associateBy { it.date }, guides)
+        ChatTrip(trip, regions, places, saved, stays, days, dayItems, flights, trains, w.days.associateBy { it.date }, guides, todos)
 
     val regionsById = regions.associateBy { it.id }
     val savedById = saved.associateBy { it.id }
@@ -121,6 +126,15 @@ class ChatTrip(
             ?: r?.dayTripFromRegionId?.let { from -> stays.filter { it.regionId == from }.minByOrNull { it.checkIn } }
     }
 
+    /** What a to-do's link points to ("Ort Kiyomizu-dera, Kyoto"), or null when it does not exist (any more). */
+    fun targetName(g: GuideTarget): String? = when (g.type) {
+        GuideTargetType.PLACE -> savedById[g.id]?.let { s -> "Ort " + listOfNotNull(places[s.placeId]?.name?.ifBlank { null } ?: "ohne Namen", regionName(s.regionId)).joinToString(", ") }
+        GuideTargetType.DAY -> queries?.days()?.firstOrNull { it.date == g.id }?.let { "Tag " + listOfNotNull(it.date, regionName(it.regionId)).joinToString(", ") }
+        GuideTargetType.STAY -> stays.firstOrNull { it.id == g.id }?.let { "Unterkunft " + listOfNotNull(stayName(it), regionName(it.regionId)).joinToString(", ") }
+        GuideTargetType.TRAIN -> trains.firstOrNull { it.id == g.id }?.let { "Zug " + it.depart.name + " → " + it.arrive.name }
+        GuideTargetType.FLIGHT -> flights.firstOrNull { it.id == g.id }?.let { "Flug " + (it.depart.code ?: it.depart.name) + " → " + (it.arrive.code ?: it.arrive.name) }
+    }
+
     /** Flights and trains departing or arriving on [date], as German lines. */
     fun movementsOn(date: String): List<String> {
         fun ep(e: Endpoint) = listOfNotNull(e.name.ifBlank { null } ?: e.code, e.time).joinToString(" ")
@@ -148,6 +162,7 @@ class ChatTrip(
                 flights = live(EntityType.FLIGHT) { EntityCodec.decode<Flight>(it) },
                 trains = live(EntityType.TRAIN) { EntityCodec.decode<Train>(it) },
                 guides = live(EntityType.GUIDE) { EntityCodec.decode<de.wanderlogplus.shared.model.Guide>(it) },
+                todos = live(EntityType.TODO) { EntityCodec.decode<Todo>(it) },
             )
         }
     }
@@ -360,6 +375,33 @@ object ChatContextText {
             ).forEach { append(" · ").append(it) }
             append('\n')
         }
+    }
+
+    /** The travellers' to-do list: open ones in order, then the finished ones, with ids and links. */
+    fun todos(t: ChatTrip): String = buildString {
+        append("To-dos der Reisenden (id in Klammern):\n")
+        if (t.todos.isEmpty()) append("- noch keine\n")
+        fun line(x: Todo) {
+            append(if (x.done) "- [erledigt] " else "- [offen] ").append(x.title.ifBlank { "Ohne Titel" }).append(" [id=").append(x.id).append("]")
+            x.links.mapNotNull { l -> t.targetName(l)?.let { "$it [${l.type} ${l.id}]" } }.takeIf { it.isNotEmpty() }?.let { append(" · verknüpft: ").append(it.joinToString("; ")) }
+            x.body.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.trim().replace(Regex("\\s*\\n\\s*"), " / ").take(MAX_TODO_BODY)) }
+            append('\n')
+        }
+        Todos.open(t.todos).forEach(::line)
+        Todos.done(t.todos).forEach(::line)
+    }
+
+    private const val MAX_TODO_BODY = 500
+
+    /** The ids to link a to-do to a ride (the logistics list itself shows none). */
+    fun rideIds(t: ChatTrip): String = buildString {
+        if (t.trains.isEmpty() && t.flights.isEmpty() && t.stays.isEmpty()) return@buildString
+        append("ids zum Verknüpfen von To-dos:\n")
+        t.stays.forEach { s -> t.targetName(GuideTarget(GuideTargetType.STAY, s.id))?.let { append("- ").append(it).append(" (").append(s.checkIn).append(") [STAY ").append(s.id).append("]\n") } }
+        t.trains.sortedBy { it.depart.date.orEmpty() + it.depart.time.orEmpty() }
+            .forEach { x -> append("- ").append(t.targetName(GuideTarget(GuideTargetType.TRAIN, x.id))).append(" (").append(listOfNotNull(x.depart.date, x.depart.time).joinToString(" ")).append(") [TRAIN ").append(x.id).append("]\n") }
+        t.flights.sortedBy { it.depart.date.orEmpty() + it.depart.time.orEmpty() }
+            .forEach { x -> append("- ").append(t.targetName(GuideTarget(GuideTargetType.FLIGHT, x.id))).append(" (").append(listOfNotNull(x.depart.date, x.depart.time).joinToString(" ")).append(") [FLIGHT ").append(x.id).append("]\n") }
     }
 
     /** The weather of the trip days (changes daily, so it stays out of the cached part). */
@@ -764,6 +806,33 @@ class ChatTools(
                 }
             }
         })
+        add(tool("show_todo_cards", "Schlägt To-dos als Karten vor: neue anlegen, bestehende ändern, abhaken oder wieder öffnen. Gespeichert wird erst, wenn der Nutzer die Karte antippt.") {
+            putJsonObject("items") {
+                put("type", "array")
+                putJsonObject("items") {
+                    put("type", "object")
+                    putJsonObject("properties") {
+                        putJsonObject("action") { put("type", "string"); putJsonArray("enum") { ChatTodo.ACTIONS.forEach { add(JsonPrimitive(it)) } } }
+                        putJsonObject("id") { put("type", "string"); put("description", "id des bestehenden To-dos (update, done, reopen)") }
+                        putJsonObject("title") { put("type", "string"); put("description", "kurzer Titel (Pflicht bei add)") }
+                        putJsonObject("body") { put("type", "string"); put("description", "Beschreibung (Markdown), optional; bei update der vollständige neue Text") }
+                        putJsonObject("links") {
+                            put("type", "array")
+                            put("description", "Verknüpfungen, optional; bei update die vollständige neue Liste")
+                            putJsonObject("items") {
+                                put("type", "object")
+                                putJsonObject("properties") {
+                                    putJsonObject("type") { put("type", "string"); putJsonArray("enum") { GuideTargetType.entries.forEach { add(JsonPrimitive(it.name)) } } }
+                                    putJsonObject("id") { put("type", "string"); put("description", "id des Orts, der Unterkunft, des Zugs, des Flugs oder das Datum yyyy-MM-dd") }
+                                }
+                                putJsonArray("required") { add(JsonPrimitive("type")); add(JsonPrimitive("id")) }
+                            }
+                        }
+                    }
+                    putJsonArray("required") { add(JsonPrimitive("action")) }
+                }
+            }
+        })
         if (web != null) {
             add(tool("show_web_cards", "Zeigt Webseiten aus web_search als antippbare Karten (nur URLs aus den Suchergebnissen).") {
                 putJsonObject("items") {
@@ -863,6 +932,7 @@ class ChatTools(
             "show_day_plan" -> showDayPlan(args)
             "show_place_cards" -> showPlaces(args)
             "show_web_cards" -> showWeb(args)
+            "show_todo_cards" -> showTodos(args)
             "list_guides" -> guides?.let { ChatContextText.guides(guideList) } ?: "Unbekanntes Werkzeug."
             "create_guide" -> guides?.let { createGuide(args, it) } ?: "Unbekanntes Werkzeug."
             "update_guide" -> guides?.let { updateGuide(args, it) } ?: "Unbekanntes Werkzeug."
@@ -1327,6 +1397,37 @@ class ChatTools(
         return if (unknown.isEmpty()) "Karten werden gezeigt." else "Karten gezeigt; unbekannte ids ignoriert: ${unknown.joinToString(", ")}"
     }
 
+    private fun showTodos(args: JsonObject): String {
+        val items = (args["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val problems = mutableListOf<String>()
+        var shown = 0
+        items.forEach { o ->
+            val action = o.s("action")?.lowercase()?.takeIf { it in ChatTodo.ACTIONS } ?: run { problems += "action fehlt oder ist unbekannt"; return@forEach }
+            val old = if (action == ChatTodo.ADD) null else t.todos.firstOrNull { it.id == o.s("id") } ?: run { problems += "unbekanntes To-do ${o.s("id")}"; return@forEach }
+            val title = o.s("title")?.take(MAX_TODO_TITLE)
+            if (old == null && title == null) { problems += "title fehlt"; return@forEach }
+            val links = (o["links"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.mapNotNull { l ->
+                val target = l.s("type")?.let { v -> GuideTargetType.entries.firstOrNull { it.name == v.uppercase() } }?.let { type -> l.s("id")?.let { GuideTarget(type, it) } }
+                target?.takeIf { t.targetName(it) != null } ?: run { problems += "unbekannte Verknüpfung ${l.s("type")} ${l.s("id")} weggelassen"; null }
+            }?.distinct()
+            val edits = action == ChatTodo.ADD || action == ChatTodo.UPDATE
+            // A blank body on an update clears the text; a missing one leaves it alone.
+            val body = (o["body"] as? JsonPrimitive)?.contentOrNull?.trim()?.take(MAX_TODO_TEXT)
+            val todo = ChatTodo(
+                action, old?.id, title.takeIf { edits }, body.takeIf { edits },
+                // Only wrong links given: keep the old ones instead of removing them.
+                links.takeIf { edits && !(it?.isEmpty() == true && (o["links"] as JsonArray).isNotEmpty()) },
+            )
+            if (action == ChatTodo.UPDATE && todo.title == null && todo.body == null && todo.links == null) { problems += "nichts zu ändern an ${old?.id}"; return@forEach }
+            if (cards.any { it.todo == todo }) return@forEach
+            if (cards.size >= MAX_CARDS) { problems += "höchstens $MAX_CARDS Karten, Rest weggelassen"; return@forEach }
+            cards += ChatCard(ChatCard.KIND_TODO, title.takeIf { edits } ?: old?.title.orEmpty().ifBlank { "To-do" }, todo = todo)
+            shown++
+        }
+        return (if (shown > 0) "$shown Karten werden gezeigt; gespeichert wird erst, wenn der Nutzer sie antippt." else "Keine Karte gezeigt.") +
+            (if (problems.isEmpty()) "" else " Hinweise: " + problems.distinct().joinToString("; ") + ".")
+    }
+
     private fun showWeb(args: JsonObject): String {
         val items = (args["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
         var skipped = 0
@@ -1381,6 +1482,8 @@ class ChatTools(
         const val POINT_HELP = "id eines Orts (hinterlegt oder aus dem Programm), ein Datum yyyy-MM-dd (= Unterkunft dieser Nacht), 'kontext', 'hier' (Standort des Nutzers, falls geteilt) oder 'lat,lng'"
         const val MAX_LOCATE_KM = 60.0
         const val MAX_CARDS = 10
+        const val MAX_TODO_TITLE = 120
+        const val MAX_TODO_TEXT = 4000
 
         fun worthRank(w: Worth?): Int = when (w) {
             Worth.MUST -> 0
@@ -1543,6 +1646,16 @@ class ChatAgent(
               hinter einen Programmpunkt, gib das als date/after mit. Du änderst selbst nichts; sag nie, du hättest etwas eingeplant.
             """.trimIndent(),
         ).append('\n')
+        append(
+            """
+            - Die Reisenden führen eine To-do-Liste (unten mit ids): was sie auf der Reise machen wollen, ohne festen Programmpunkt.
+              Fragen dazu beantwortest du aus der Liste; „in Kyoto“ oder „am Dienstag“ ergibt sich aus den Verknüpfungen und dem Text.
+              Möchte der Nutzer etwas festhalten, ändern, abhaken oder wieder öffnen, zeigst du es mit show_todo_cards, mit Beschreibung
+              und passenden Verknüpfungen (Ort, Tag, Unterkunft, Zug, Flug), wenn sie klar sind. Leg nichts doppelt an. Von dir aus
+              schlägst du To-dos nur vor, wenn der Nutzer nach Ideen dafür fragt. Du speicherst sie nicht selbst: Der Nutzer tippt die
+              Karte an; sag nie, etwas sei schon angelegt oder abgehakt.
+            """.trimIndent(),
+        ).append('\n')
         if (web != null) {
             append(
                 """
@@ -1575,6 +1688,9 @@ class ChatAgent(
         append(ChatContextText.savedPlaces(trip)).append('\n')
         ChatContextText.logistics(trip).takeIf { it.isNotEmpty() }?.let { append(it).append('\n') }
         if (guides != null) append(ChatContextText.guides(trip.guides)).append('\n')
+        // Last, because it changes most often: everything above stays the same text.
+        ChatContextText.rideIds(trip).takeIf { it.isNotEmpty() }?.let { append(it).append('\n') }
+        append(ChatContextText.todos(trip)).append('\n')
     }
 
     /** One system message: the stable block marked for the prompt cache, then the changing block. */

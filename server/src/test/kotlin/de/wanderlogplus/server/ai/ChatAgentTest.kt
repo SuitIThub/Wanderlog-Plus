@@ -12,6 +12,10 @@ import de.wanderlogplus.shared.model.Region
 import de.wanderlogplus.shared.model.SavedPlace
 import de.wanderlogplus.shared.model.Stay
 import de.wanderlogplus.shared.model.Trip
+import de.wanderlogplus.shared.model.GuideTarget
+import de.wanderlogplus.shared.model.GuideTargetType
+import de.wanderlogplus.shared.model.Todo
+import de.wanderlogplus.shared.sync.ChatTodo
 import de.wanderlogplus.shared.sync.ChatCard
 import de.wanderlogplus.shared.sync.ChatPlanStep
 import de.wanderlogplus.shared.sync.ChatContext
@@ -139,7 +143,7 @@ class ChatAgentTest {
     fun `failed web search is reported to the model, not thrown`() {
         val t = tools(WebSearch { _, _ -> throw AiFailed("research_no_credit") })
         assertTrue(t.run("web_search", """{"objective":"x"}""").startsWith("Websuche fehlgeschlagen (research_no_credit)"))
-        assertEquals(listOf("search_saved_places", "get_place", "check_day", "get_day", "show_day_plan", "show_place_cards"), tools(null).definitions.map { it.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content })
+        assertEquals(listOf("search_saved_places", "get_place", "check_day", "get_day", "show_day_plan", "show_place_cards", "show_todo_cards"), tools(null).definitions.map { it.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content })
     }
 
     @Test
@@ -686,5 +690,51 @@ class ChatAgentTest {
         assertEquals(120, validQuick(ok.copy(nextLabel = "x".repeat(400)))!!.nextLabel!!.length)
         assertEquals(null, validQuick(ok.copy(nextLat = 200.0))!!.nextLat)
         assertEquals(null, validQuick(null))
+    }
+
+    private fun withTodos() = ChatTrip(
+        trip.trip, trip.regions, trip.places, trip.saved, trip.stays, trip.days, trip.dayItems, trip.flights, trip.trains,
+        todos = listOf(
+            Todo("t-1", "Matcha trinken", "Beim Tempel\nvormittags", sortKey = "V", links = listOf(GuideTarget(GuideTargetType.PLACE, "s-kiyo"), GuideTarget(GuideTargetType.PLACE, "s-gone"))),
+            Todo("t-2", "Ekiben kaufen", doneAt = 5, links = listOf(GuideTarget(GuideTargetType.TRAIN, "tr"))),
+        ),
+    )
+
+    @Test
+    fun `the prompt lists the to-dos with links, without dead ones, and the ids to link to`() {
+        val p = ChatAgent(ScriptedModel(listOf(text("ok"))), null, today = { "2027-05-19" }).systemPrompt(withTodos(), ChatContext())
+        assertTrue("- [offen] Matcha trinken [id=t-1] · verknüpft: Ort Kiyomizu-dera, Kyoto [PLACE s-kiyo] · Beim Tempel / vormittags" in p, p)
+        assertTrue("- [erledigt] Ekiben kaufen [id=t-2] · verknüpft: Zug Kyoto → Tokyo [TRAIN tr]" in p)
+        assertFalse("s-gone" in p)
+        assertTrue("[STAY st]" in p && "[TRAIN tr]" in p)
+        assertFalse("SECRET" in p)
+        // Weather must not drop the list.
+        assertEquals(2, withTodos().withWeather(de.wanderlogplus.shared.sync.TripWeather(emptyList())).todos.size)
+    }
+
+    @Test
+    fun `to-do cards propose adding, changing and ticking off`() {
+        val t = ChatTools(withTodos(), null) {}
+        val r = t.run(
+            "show_todo_cards",
+            """{"items":[
+                {"action":"add","title":"Melonpan probieren","body":"frisch","links":[{"type":"DAY","id":"2027-05-19"},{"type":"PLACE","id":"s-nope"}]},
+                {"action":"done","id":"t-1","title":"egal"},
+                {"action":"update","id":"t-1","body":""},
+                {"action":"update","id":"t-1","links":[{"type":"PLACE","id":"s-nope"}]},
+                {"action":"done","id":"t-9"},
+                {"action":"add"}
+            ]}""",
+        )
+        assertEquals(
+            listOf(
+                ChatCard(ChatCard.KIND_TODO, "Melonpan probieren", todo = ChatTodo(ChatTodo.ADD, null, "Melonpan probieren", "frisch", listOf(GuideTarget(GuideTargetType.DAY, "2027-05-19")))),
+                ChatCard(ChatCard.KIND_TODO, "Matcha trinken", todo = ChatTodo(ChatTodo.DONE, "t-1")),
+                ChatCard(ChatCard.KIND_TODO, "Matcha trinken", todo = ChatTodo(ChatTodo.UPDATE, "t-1", body = "")),
+            ),
+            t.cards,
+        )
+        assertTrue("PLACE s-nope" in r && "t-9" in r && "title fehlt" in r && "nichts zu ändern" in r, r)
+        assertTrue("erst, wenn der Nutzer" in r)
     }
 }

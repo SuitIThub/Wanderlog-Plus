@@ -122,6 +122,12 @@ fun photoQuery(snapshot: TripSnapshot, target: AttachmentTarget): PhotoQuery {
                 val p = st?.let { snapshot.places[it.placeId] }
                 PhotoQuery(listOfNotNull(p?.name?.ifBlank { null }, regionName(st?.regionId)).joinToString(" "), p?.let { it.lat to it.lng })
             }
+            EntityType.TODO -> {
+                val todo = snapshot.todos.firstOrNull { it.id == target.id }
+                val linked = todo?.links?.filter { it.type == de.wanderlogplus.shared.model.GuideTargetType.PLACE }
+                    ?.firstNotNullOfOrNull { l -> snapshot.savedPlaces.firstOrNull { it.id == l.id }?.let { snapshot.places[it.placeId] } }
+                PhotoQuery(todo?.title.orEmpty(), linked?.let { it.lat to it.lng })
+            }
             else -> PhotoQuery("", null)
         }
     }

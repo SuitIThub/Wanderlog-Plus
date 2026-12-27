@@ -53,6 +53,8 @@ data class ChatCard(
     /** A guide job ([KIND_GUIDE]): the guide being rewritten (null for a new one) and the job to follow. */
     val guideId: String? = null,
     val jobId: String? = null,
+    /** A to-do to add, change or tick off ([KIND_TODO]). */
+    val todo: ChatTodo? = null,
 ) {
     val canAdd: Boolean get() = kind == KIND_WEB && lat != null && lng != null
 
@@ -61,6 +63,28 @@ data class ChatCard(
         const val KIND_WEB = "web"
         const val KIND_PLAN = "plan"
         const val KIND_GUIDE = "guide"
+        const val KIND_TODO = "todo"
+    }
+}
+
+/**
+ * A proposed to-do: [ADD] a new one, [UPDATE] the one with [todoId] (null fields stay as they are), or tick it off
+ * ([DONE]) or open it again ([REOPEN]). Written only when the user taps the card.
+ */
+@Serializable
+data class ChatTodo(
+    val action: String,
+    val todoId: String? = null,
+    val title: String? = null,
+    val body: String? = null,
+    val links: List<de.wanderlogplus.shared.model.GuideTarget>? = null,
+) {
+    companion object {
+        const val ADD = "add"
+        const val UPDATE = "update"
+        const val DONE = "done"
+        const val REOPEN = "reopen"
+        val ACTIONS = listOf(ADD, UPDATE, DONE, REOPEN)
     }
 }
 

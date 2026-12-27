@@ -203,6 +203,7 @@ class MainActivity : ComponentActivity() {
                         budgetViewModelFactory = remember { budgetFactory(container) },
                         guidesViewModelFactory = remember { guidesFactory(container) },
                         stayInfoViewModelFactory = remember { stayInfoFactory(container) },
+                        todosViewModelFactory = remember { todosFactory(container) },
                         pendingReelJob = reelJob,
                         onPendingReelConsumed = { pendingReel.value = null },
                         pendingWidgetTarget = de.wanderlogplus.app.widgets.WidgetTarget.parse(widgetTarget),
@@ -305,6 +306,12 @@ class MainActivity : ComponentActivity() {
             job = { id -> container.syncApi()?.aiJob(id) },
             syncNow = container.syncScheduler::requestNow,
         ) as T
+    }
+
+    private fun todosFactory(container: AppContainer) = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            de.wanderlogplus.app.ui.todos.TodosViewModel({ block -> container.edit(block) }, container.scope) as T
     }
 
     private fun guidesFactory(container: AppContainer) = object : ViewModelProvider.Factory {

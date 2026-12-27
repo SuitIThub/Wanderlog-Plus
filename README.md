@@ -118,8 +118,9 @@ Die Leiste hat **Heute**, **Reise**, **Orte**, **Logistik**, **Budget** und **Me
 - Anhänge (Tickets, Buchungsbestätigungen, PDFs) an Flügen, Zügen, Unterkünften, Orten und Tagen, höchstens 25 MB. Bilder und PDFs zeigt die App, alles andere eine externe App. Alle Anhänge lädt sie im Hintergrund herunter. Eine Datei aus einer anderen App teilen, Ziel wählen, angehängt.
 - Eigene Links (Name und URL) an Orten, Unterkünften, Zügen, Flügen und Tagen, als Buttons neben Navigation, Website und Telefon.
 
-### Notizen, Import und Sync
+### Notizen, To-dos, Import und Sync
 
+- Mehr → To-dos: was ihr auf der Reise machen wollt, für alle gemeinsam. Abhaken, ausklappen, sortieren; mit Beschreibung (Markdown), Bildern und Verknüpfungen zu Orten, Tagen, Unterkünften, Zügen und Flügen. Verknüpfte To-dos stehen auch dort bei den Notizen und lassen sich dort anlegen. Der Chat kennt die Liste und schlägt neue Punkte, Änderungen und Abhaken als Karte vor; gespeichert wird erst beim Antippen.
 - Mehr → Notizen: freie Notizen in Markdown, unabhängig vom Tagesprogramm.
 - Wanderlog-Import und erneuter Import. Eigene Änderungen bleiben; wo beide Seiten denselben Wert geändert haben, entsteht ein Konflikt. Unter Mehr → Konflikte löst man ihn mit „App behalten“ oder „Wanderlog übernehmen“. Was in der App angelegt wurde, fasst der Import nicht an.
 - Sync feldweise (die letzte Änderung gewinnt), beim Start, kurz nach einer lokalen Änderung, im Hintergrund und per Ziehen zum Aktualisieren. Einstellungen zeigen den letzten Sync, wartende Änderungen und den Fehler, dazu „Jetzt synchronisieren“ und „Sync-Zustand zurücksetzen“.

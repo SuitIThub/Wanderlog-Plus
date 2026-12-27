@@ -81,6 +81,9 @@ internal fun DayNotesTab(
                 }
             }
         }
+        de.wanderlogplus.app.ui.todos.TodosSection(
+            snapshot, de.wanderlogplus.shared.model.GuideTarget(de.wanderlogplus.shared.model.GuideTargetType.DAY, date), accent,
+        )
         if (attachments != null) {
             // Same section label as "Tagesnotiz" instead of the section's own plain title.
             SectionLabel("Anhänge", color = accent)

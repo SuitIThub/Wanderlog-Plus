@@ -271,6 +271,9 @@ fun LogisticsDetailScreen(
             } else {
                 EmptyHint("Keine Notiz", Modifier.padding(top = 6.dp))
             }
+            de.wanderlogplus.shared.model.GuideTargetType.entries.firstOrNull { it.name == type?.name }?.let { t ->
+                de.wanderlogplus.app.ui.todos.TodosSection(snapshot, de.wanderlogplus.shared.model.GuideTarget(t, id), view.accent)
+            }
 
             if ((onOpenLink != null && (view.links.isNotEmpty() || customLinks.isNotEmpty())) || onSetLinks != null) {
                 SectionLabel("Links", color = view.accent)

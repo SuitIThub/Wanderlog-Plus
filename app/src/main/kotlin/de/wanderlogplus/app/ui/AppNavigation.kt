@@ -151,7 +151,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
             REISE -> setOf(DAY_ROUTE, DAY_SEARCH_ROUTE, DAY_MAP_ROUTE, de.wanderlogplus.app.ui.transit.TRANSIT_ROUTE, TRIP_PLACE_ROUTE)
             ORTE -> setOf(REGION_ROUTE, PLACE_ROUTE, PLACES_SEARCH_ROUTE, de.wanderlogplus.app.ui.places.PLACE_RATING_ROUTE, de.wanderlogplus.app.ui.places.PLACE_MAP_ROUTE)
             LOGISTIK -> setOf(LOGISTICS_DETAIL_ROUTE, LOGISTICS_EDIT_ROUTE, de.wanderlogplus.app.maps.ROUTE_MAP_ROUTE, de.wanderlogplus.app.ui.transit.TRANSIT_REPLACE_ROUTE, de.wanderlogplus.app.ui.transit.JOURNEY_CHANGE_ROUTE)
-            MEHR -> setOf(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_CORRECTIONS_ROUTE, NOTES_ROUTE, NOTE_ROUTE, IMPORT_ROUTE, CONFLICTS_ROUTE, SETTINGS_ROUTE, REELS_ROUTE, REEL_ROUTE, de.wanderlogplus.app.ui.more.ACCESS_ROUTE, de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE, de.wanderlogplus.app.ui.more.AI_SETTINGS_ROUTE, de.wanderlogplus.app.ui.more.BALANCES_ROUTE, de.wanderlogplus.app.ui.reels.JOB_ROUTE, de.wanderlogplus.app.ui.reels.JOBS_ROUTE)
+            MEHR -> setOf(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_ROUTE, de.wanderlogplus.app.ui.guides.GUIDE_CORRECTIONS_ROUTE, de.wanderlogplus.app.ui.todos.TODOS_ROUTE, NOTES_ROUTE, NOTE_ROUTE, IMPORT_ROUTE, CONFLICTS_ROUTE, SETTINGS_ROUTE, REELS_ROUTE, REEL_ROUTE, de.wanderlogplus.app.ui.more.ACCESS_ROUTE, de.wanderlogplus.app.ui.reels.REEL_POSITION_ROUTE, de.wanderlogplus.app.ui.more.AI_SETTINGS_ROUTE, de.wanderlogplus.app.ui.more.BALANCES_ROUTE, de.wanderlogplus.app.ui.reels.JOB_ROUTE, de.wanderlogplus.app.ui.reels.JOBS_ROUTE)
             else -> emptySet()
         }
 }
@@ -246,6 +246,8 @@ fun AppNavigation(
     guidesViewModelFactory: ViewModelProvider.Factory? = null,
     /** Research of a stay's room and amenities; null hides "Recherchieren" on stays. */
     stayInfoViewModelFactory: ViewModelProvider.Factory? = null,
+    /** The to-do list; null hides it on places, days, stays and rides and makes its chat cards read-only. */
+    todosViewModelFactory: ViewModelProvider.Factory? = null,
 ) {
     if (hasServer == null) return
     val nav = rememberNavController()
@@ -270,6 +272,8 @@ fun AppNavigation(
     val budgetVm: de.wanderlogplus.app.ui.budget.BudgetViewModel? = budgetViewModelFactory?.let { viewModel(factory = it) }
     val guidesVm: de.wanderlogplus.app.ui.guides.GuidesViewModel? = guidesViewModelFactory?.let { viewModel(factory = it) }
     val stayInfoVm: de.wanderlogplus.app.ui.logistics.StayInfoViewModel? = stayInfoViewModelFactory?.let { viewModel(factory = it) }
+    val todosVm: de.wanderlogplus.app.ui.todos.TodosViewModel? = todosViewModelFactory?.let { viewModel(factory = it) }
+    todosVm?.let { ErrorSnack(it.error, it::consumeError, snackbar) }
     val stayInfoMessage = stayInfoVm?.message?.collectAsState()?.value
     val stayResearchJob = stayInfoVm?.running?.collectAsState()?.value
     LaunchedEffect(stayInfoMessage) {
@@ -400,6 +404,23 @@ fun AppNavigation(
             } else {
                 null
             }
+        val todoUi = todosVm?.let { vm ->
+            de.wanderlogplus.app.ui.todos.TodoUi(
+                vm,
+                onOpen = { t ->
+                    when (t.type) {
+                        de.wanderlogplus.shared.model.GuideTargetType.PLACE -> nav.navigate(if (placesViewModelFactory != null) placeRoute(t.id) else tripPlaceRoute(t.id))
+                        de.wanderlogplus.shared.model.GuideTargetType.DAY -> nav.navigate(dayRoute(t.id))
+                        de.wanderlogplus.shared.model.GuideTargetType.STAY -> nav.navigate(logisticsDetailRoute(EntityType.STAY, t.id))
+                        de.wanderlogplus.shared.model.GuideTargetType.TRAIN -> nav.navigate(logisticsDetailRoute(EntityType.TRAIN, t.id))
+                        de.wanderlogplus.shared.model.GuideTargetType.FLIGHT -> nav.navigate(logisticsDetailRoute(EntityType.FLIGHT, t.id))
+                    }
+                },
+                files = attachmentFiles,
+                onAddPhotos = attachmentActions?.onAddPhotos?.let { add -> { id: String -> add(EntityType.TODO, id) } },
+                onOpenPhoto = attachmentFiles?.let { { id: String, i: Int -> nav.navigate(de.wanderlogplus.app.ui.attachments.photosRoute(EntityType.TODO, id, i)) } },
+            )
+        }
         LaunchedEffect(pendingWidgetTarget, graphReady) {
             val t = pendingWidgetTarget ?: return@LaunchedEffect
             if (!graphReady) return@LaunchedEffect
@@ -580,6 +601,7 @@ fun AppNavigation(
             de.wanderlogplus.app.ui.guides.LocalGuideActions provides guidesVm,
             de.wanderlogplus.app.ui.guides.LocalGuideJobs provides guideJobs,
             de.wanderlogplus.app.ui.guides.LocalOpenGuide provides { id: String -> nav.navigate(de.wanderlogplus.app.ui.guides.guideRoute(id)) },
+            de.wanderlogplus.app.ui.todos.LocalTodoUi provides todoUi,
             de.wanderlogplus.app.ui.guides.LocalOpenGuides provides { nav.navigate(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE) },
         ) {
         NavHost(
@@ -1268,7 +1290,7 @@ fun AppNavigation(
                     val vm: MoreViewModel = viewModel(factory = moreViewModelFactory)
                     val snap by vm.snapshot.collectAsState()
                     SyncedScreen(syncStatus, onRefresh) {
-                        MoreScreen(snap?.conflicts?.size ?: 0, onOpen = { nav.navigate(it) })
+                        MoreScreen(snap?.conflicts?.size ?: 0, onOpen = { nav.navigate(it) }, openTodos = snap?.todos?.count { !it.done } ?: 0)
                     }
                 }
                 composable(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE) { entry ->
@@ -1319,6 +1341,13 @@ fun AppNavigation(
                                 onBack = { nav.popBackStack() },
                             )
                         }
+                    }
+                }
+                composable(de.wanderlogplus.app.ui.todos.TODOS_ROUTE) { entry ->
+                    val vm: MoreViewModel = viewModel(factory = moreViewModelFactory, viewModelStoreOwner = nav.entryOrNull(Tab.MEHR.route) ?: entry)
+                    val snap by vm.snapshot.collectAsState()
+                    SyncedScreen(syncStatus, onRefresh, scrollable = false) {
+                        snap?.let { s -> de.wanderlogplus.app.ui.todos.TodosScreen(s, onBack = { nav.popBackStack() }) }
                     }
                 }
                 composable(NOTES_ROUTE) { entry ->
@@ -1449,7 +1478,9 @@ fun AppNavigation(
         }
         if (sideChat) {
             androidx.compose.material3.VerticalDivider()
-            Box(Modifier.weight(SIDE_CHAT_WEIGHT).fillMaxHeight().testTag("side-chat")) { chatContent(true) { chatSide = false } }
+            Box(Modifier.weight(SIDE_CHAT_WEIGHT).fillMaxHeight().testTag("side-chat")) {
+                androidx.compose.runtime.CompositionLocalProvider(de.wanderlogplus.app.ui.todos.LocalTodoUi provides todoUi) { chatContent(true) { chatSide = false } }
+            }
         }
         }
     }
