@@ -3,6 +3,13 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.92.0
+
+- **To-dos für die Reise (für euch beide):** Unter „Mehr → Reise → To-dos“ sammelt ihr, was ihr unterwegs machen wollt. Jeder Punkt lässt sich abhaken und ausklappen; darin stehen Beschreibung, Bilder und Verknüpfungen zu Orten, Tagen, Unterkünften, Zügen und Flügen. Tippt man eine Verknüpfung an, öffnet sich das Ziel. Erledigte Punkte stehen eingeklappt unter der Liste.
+- **To-dos bei den Notizen:** Verknüpfte Punkte erscheinen auch am Tag, Ort, an der Unterkunft, am Zug oder Flug, jeweils bei den Notizen. „To-do hinzufügen“ legt dort einen neuen Punkt an, der gleich damit verknüpft ist.
+- **To-dos im Chat:** Der Chat kennt die Liste („Was ist in Kyoto noch offen?“) und schlägt neue Punkte, Änderungen und Abhaken als Karte vor. Gespeichert wird erst, wenn du die Karte antippst.
+- **Wichtig:** To-dos sind ein neuer gemeinsamer Datentyp – erst den Server neu bauen (`docker compose up -d --build`), dann die App auf beiden Handys aktualisieren.
+
 ## 0.91.0
 
 - **Verständlicherer Hinweis zu eingeplanten Orten:** Aus „Kaum noch Zustimmung“ wird „Eingeplant, aber wenig Zuspruch“. Ein Satz erklärt, was dahintersteckt: Der Ort steht schon im Plan, hat bei der Bewertung aber weniger als 2 Punkte (👍 = 1, 👍👍 = 2, 👎 = −2). Bei jedem Ort steht jetzt auch sein Punktestand, etwa „1 Punkt: daniel 👍“.

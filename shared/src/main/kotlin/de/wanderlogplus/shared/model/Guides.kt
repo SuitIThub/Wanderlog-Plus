@@ -80,7 +80,7 @@ data class GuidePhrase(val german: String, val japanese: String, val romaji: Str
 
 enum class GuideTargetType { PLACE, STAY, TRAIN, FLIGHT, DAY }
 
-/** Where a guide is pinned or hidden; [id] is a saved place, stay, train or flight id, or a date "YYYY-MM-DD". */
+/** Where a guide is pinned or hidden, or what a [Todo] is linked to; [id] is a saved place, stay, train or flight id, or a date "YYYY-MM-DD". */
 @Serializable
 data class GuideTarget(val type: GuideTargetType, val id: String)
 

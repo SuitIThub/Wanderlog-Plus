@@ -11,6 +11,10 @@ import de.wanderlogplus.shared.model.Flight
 import de.wanderlogplus.shared.model.Train
 import de.wanderlogplus.shared.model.Ids
 import de.wanderlogplus.shared.model.PlaceStatus
+import de.wanderlogplus.shared.model.GuideTarget
+import de.wanderlogplus.shared.model.GuideTargetType
+import de.wanderlogplus.shared.model.Todo
+import de.wanderlogplus.shared.model.Todos
 import de.wanderlogplus.shared.sync.*
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -378,6 +382,7 @@ class LocalEditor(
             snapshot.attachmentsFor(type, secondId).forEach {
                 write(EntityType.ATTACHMENT, it.id, mapOf("targetId" to JsonPrimitive(firstId)))
             }
+            relinkTodos(snapshot, type, setOf(secondId), firstId)
             write(type, secondId, mapOf("deleted" to JsonPrimitive(true)))
         }
         onChange()
@@ -507,7 +512,10 @@ class LocalEditor(
         val removed = old.drop(1).map { it.id }.toSet()
         val lastWalk = old.last().walkTo
         val newRides = rides.dropLast(1) + rides.last().let { it.copy(walkTo = it.walkTo ?: lastWalk) }
-        tx.run { removed.forEach { write(EntityType.TRAIN, it, mapOf("deleted" to JsonPrimitive(true))) } }
+        tx.run {
+            removed.forEach { write(EntityType.TRAIN, it, mapOf("deleted" to JsonPrimitive(true))) }
+            relinkTodos(snapshot, EntityType.TRAIN, removed, first.id)
+        }
         val rest = snapshot.copy(trains = snapshot.trains.filterNot { it.id in removed })
         replaceRide(rest, first.id, newRides)
         // A single ride is no journey any more.
@@ -675,6 +683,52 @@ class LocalEditor(
         }
         onChange()
         return items.size
+    }
+
+    /** Adds [todo] after the open ones ([id] fixed for a chat card, so both phones add the same one). Returns its id. */
+    fun addTodo(snapshot: TripSnapshot, todo: Todo, id: String = Ids.newId()): String {
+        val last = Todos.open(snapshot.todos).lastOrNull()?.sortKey?.takeIf { it.isNotEmpty() }
+        return create(EntityType.TODO, EntityCodec.fields(todo.copy(id = id, sortKey = SortKey.between(last, null))), id)
+    }
+
+    /** Swaps an open to-do with its neighbour. */
+    fun moveTodo(snapshot: TripSnapshot, id: String, up: Boolean) {
+        val open = Todos.open(snapshot.todos)
+        val from = open.indexOfFirst { it.id == id }
+        val to = if (up) from - 1 else from + 1
+        if (from < 0 || to !in open.indices) return
+        val order = open.toMutableList().apply { add(to, removeAt(from)) }
+        val before = order.getOrNull(to - 1)?.sortKey
+        val after = order.getOrNull(to + 1)?.sortKey
+        val between = try { SortKey.between(before, after) } catch (_: IllegalArgumentException) { null }
+        tx.run {
+            if (between != null) {
+                write(EntityType.TODO, id, mapOf("sortKey" to JsonPrimitive(between)))
+            } else {
+                // Equal keys (both phones added one at the same time): number all of them anew.
+                SortKey.sequence(order.size).forEachIndexed { i, k -> if (order[i].sortKey != k) write(EntityType.TODO, order[i].id, mapOf("sortKey" to JsonPrimitive(k))) }
+            }
+        }
+        onChange()
+    }
+
+    /** Deletes a to-do with its pictures. */
+    fun deleteTodo(snapshot: TripSnapshot, id: String) {
+        tx.run {
+            snapshot.attachments.filter { it.targetType == EntityType.TODO && it.targetId == id }
+                .forEach { write(EntityType.ATTACHMENT, it.id, mapOf("deleted" to JsonPrimitive(true))) }
+            write(EntityType.TODO, id, mapOf("deleted" to JsonPrimitive(true)))
+        }
+        onChange()
+    }
+
+    /** To-dos linked to one of the [removed] rides now belong to [to]; callers must be inside [tx]. */
+    private fun relinkTodos(snapshot: TripSnapshot, type: EntityType, removed: Set<String>, to: String) {
+        val kind = GuideTargetType.entries.firstOrNull { it.name == type.name } ?: return
+        snapshot.todos.filter { t -> t.links.any { it.type == kind && it.id in removed } }.forEach { t ->
+            val links = t.links.map { if (it.type == kind && it.id in removed) GuideTarget(kind, to) else it }.distinct()
+            write(EntityType.TODO, t.id, mapOf("links" to EntityCodec.fields(t.copy(links = links)).getValue("links")))
+        }
     }
 
     fun removeDayItem(snapshot: TripSnapshot, itemId: String) {

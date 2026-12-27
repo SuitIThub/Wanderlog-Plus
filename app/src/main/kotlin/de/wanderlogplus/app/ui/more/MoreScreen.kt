@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Movie
@@ -42,11 +43,17 @@ fun MoreScreen(
     conflictCount: Int,
     onOpen: (route: String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Open to-dos, as a badge. */
+    openTodos: Int = 0,
 ) {
     Column(modifier.fillMaxWidth().padding(16.dp).testTag("more-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Three small groups instead of one long list: the trip, the assistant, and administration.
         SectionLabel("Reise")
         SurfaceCard {
+            MoreRow("To-dos", Icons.Filled.Checklist, badge = if (openTodos > 0) BadgeSpec("$openTodos offen", BadgeTone.Neutral) else null) {
+                onOpen(de.wanderlogplus.app.ui.todos.TODOS_ROUTE)
+            }
+            HorizontalDivider(Modifier.padding(start = 68.dp))
             MoreRow("Guides", Icons.AutoMirrored.Filled.MenuBook) { onOpen(de.wanderlogplus.app.ui.guides.GUIDES_ROUTE) }
             HorizontalDivider(Modifier.padding(start = 68.dp))
             MoreRow("Notizen", Icons.AutoMirrored.Filled.Notes) { onOpen(NOTES_ROUTE) }

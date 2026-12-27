@@ -370,6 +370,11 @@ fun PlaceDetailScreen(
                 onStartEdit = { draft = pendingNote ?: saved.note; editing = true },
                 onSave = { pendingNote = draft; onSaveNote(saved.id, draft); editing = false },
                 onCancel = { editing = false },
+                todos = {
+                    de.wanderlogplus.app.ui.todos.TodosSection(
+                        snapshot, de.wanderlogplus.shared.model.GuideTarget(de.wanderlogplus.shared.model.GuideTargetType.PLACE, saved.id), accent,
+                    )
+                },
             )
             else -> Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 SectionLabel("Anhänge", color = accent)
@@ -419,7 +424,7 @@ fun PlaceDetailScreen(
     }
 }
 
-/** Notiz tab: the place note (Markdown), edited inline. */
+/** Notiz tab: the place note (Markdown), edited inline, and the linked to-dos. */
 @Composable
 private fun PlaceNoteTab(
     note: String,
@@ -430,6 +435,8 @@ private fun PlaceNoteTab(
     onStartEdit: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
+    /** The to-dos linked to the place, below the note. */
+    todos: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         SectionLabel("Notiz", color = accent)
@@ -461,6 +468,7 @@ private fun PlaceNoteTab(
                 }
             }
         }
+        todos()
     }
 }
 

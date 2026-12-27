@@ -359,6 +359,8 @@ private fun AssistantMessage(
         m.cards.forEachIndexed { i, c ->
             if (c.kind == ChatCard.KIND_PLAN) {
                 ChatPlanCard(c, "${m.id}-$i", actions)
+            } else if (c.kind == ChatCard.KIND_TODO) {
+                de.wanderlogplus.app.ui.todos.ChatTodoCard(c, "${m.id}-$i", snapshot)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ChatCardView(c, snapshot, onOpenPlace, onOpenUrl)

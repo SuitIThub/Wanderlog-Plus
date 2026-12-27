@@ -68,8 +68,8 @@ object Mentions {
     fun normalize(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()
 
-    /** The best [LIMIT] matches: label start, then a key's or a word's start, then anywhere; ties by kind, then label. */
-    fun search(options: List<MentionOption>, query: String): List<MentionOption> {
+    /** The best [limit] matches: label start, then a key's or a word's start, then anywhere; ties by kind, then label. */
+    fun search(options: List<MentionOption>, query: String, limit: Int = LIMIT): List<MentionOption> {
         val q = normalize(query)
         val order = ChatRef.TYPES
         fun score(o: MentionOption): Int? {
@@ -85,7 +85,7 @@ object Mentions {
         }
         return options.mapNotNull { o -> score(o)?.let { o to it } }
             .sortedWith(compareBy({ it.second }, { order.indexOf(it.first.ref.type) }, { it.first.ref.label.lowercase() }))
-            .take(LIMIT).map { it.first }
+            .take(limit).map { it.first }
     }
 
     /**
