@@ -8,6 +8,8 @@ import de.wanderlogplus.server.testServices
 import de.wanderlogplus.shared.model.EntityCodec
 import de.wanderlogplus.shared.model.Place
 import de.wanderlogplus.shared.model.PlaceCategory
+import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.model.Region
 import de.wanderlogplus.shared.model.SavedPlace
 import de.wanderlogplus.shared.model.Stay
@@ -218,6 +220,43 @@ class AssistantTest {
         assertEquals(listOf("In Japan gibt man kein Trinkgeld.", "Suica geht in Google Wallet."), a.tips.map { it.claim })
         assertEquals("Folie 2", a.tips.first().evidence)
         assertEquals("Tipps", a.summary)
+    }
+
+    @Test fun analyzeReadsTheSpotsOfAPlace() {
+        val a = analyzeWith(
+            """{"locations":[{"name":"Fushimi Inari Taisha","city":"Kyoto","kind":"sight","role":"main","spots":[
+                {"name":"Yotsutsuji","localName":"四ツ辻","kind":"VIEWPOINT","note":"Blick über Kyoto"},{"name":" "},{"name":"yotsutsuji"},{"name":"Stand","kind":"quatsch"}]}]}""",
+        )
+        assertEquals(listOf(FoundSpot("Yotsutsuji", "四ツ辻", "viewpoint", "Blick über Kyoto"), FoundSpot("Stand")), a.places.single().spots)
+        assertTrue(analyzeWith("""{"locations":[{"name":"X","city":"Kyoto"}]}""").places.single().spots.isEmpty())
+    }
+
+    @Test fun spotsAreLocatedNearThePlaceOrKeptWithoutAPosition() {
+        val place = GeoHit(34.9671, 135.7727, null, googlePlaceId = "g-inari")
+        val finder = Geocoder { q ->
+            when {
+                q == "四ツ辻" -> GeoHit(34.9675, 135.7790, null, googlePlaceId = "g-yotsu")
+                q.startsWith("Hintereingang") -> place // the search only knows the shrine
+                q.startsWith("Imbiss") -> GeoHit(35.6, 139.7, null) // a namesake in Tokyo
+                q.startsWith("Bahnhof") -> throw GeocoderUnavailable()
+                else -> null
+            }
+        }
+        val spots = listOf(FoundSpot("Yotsutsuji", "四ツ辻", "viewpoint", "Blick"), FoundSpot("Hintereingang"), FoundSpot("Imbiss"), FoundSpot("Bahnhof"))
+        val points = locateSpots(spots, place, "Fushimi Inari Taisha", "Kyoto", finder)
+        assertEquals(PlacePoi("Yotsutsuji", "viewpoint", 34.9675, 135.7790, "Blick"), points.first())
+        assertEquals(listOf(true, false, false, false), points.map(PlacePoints::hasPosition))
+        assertFalse(locateSpots(spots, null, "x", null, finder).any(PlacePoints::hasPosition))
+    }
+
+    @Test fun savedPlaceKeepsTheReelsSpots() {
+        seedTrip()
+        val finder = Geocoder { q -> if (q.startsWith("Okuno-in")) GeoHit(34.9940, 135.7860, null) else if ("Kiyomizu" in q) GeoHit(34.9949, 135.785, null) else null }
+        val found = FoundPlace("Kiyomizu-dera", null, "Kyoto", "Japan", "sight", "", spots = listOf(FoundSpot("Okuno-in", kind = "viewpoint"), FoundSpot("Geheimgang")))
+        val c = Assistant(ChatModel { _, _, _ -> error("no research for a saved place") }, finder).research(found, TripContext.from(store))
+        assertTrue(c.savedPlaceId in setOf("s-tempel", "s-done")) // both are this place
+        assertEquals(listOf("Okuno-in", "Geheimgang"), c.reelPoints.map { it.name })
+        assertEquals(listOf(34.9940, 0.0), c.reelPoints.map { it.lat })
     }
 
     @Test fun analyzeTipsOnly() {

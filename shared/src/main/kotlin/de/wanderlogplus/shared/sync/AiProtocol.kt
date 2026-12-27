@@ -159,6 +159,8 @@ data class ReelCandidate(
     val savedPlaceId: String? = null,
     /** What the reel itself says about this place, short sentences without the post's story. */
     val reelFacts: List<String> = emptyList(),
+    /** Spots of this place the reel shows or names (entrance, viewpoint, stall); 0/0 when no position was found. */
+    val reelPoints: List<de.wanderlogplus.shared.model.PlacePoi> = emptyList(),
 )
 
 /** The judgement for one saved place. */

@@ -31,6 +31,7 @@ import de.wanderlogplus.app.maps.LocalMapsEnabled
 import de.wanderlogplus.app.maps.PlaceMapView
 import de.wanderlogplus.app.ui.places.PLACE_POINT_ID
 import de.wanderlogplus.app.ui.places.PlaceMapPoint
+import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.model.PoiKinds
 import de.wanderlogplus.shared.sync.ReelCandidate
 
@@ -38,13 +39,13 @@ import de.wanderlogplus.shared.sync.ReelCandidate
 const val REEL_MAP_ROUTE = "mehr/reels/{jobId}/karte/{index}"
 fun reelMapRoute(jobId: String, index: Int) = "mehr/reels/${android.net.Uri.encode(jobId)}/karte/$index"
 
-/** The candidate as a pin and the spots its research found (entrances, viewpoints …); empty without a position. */
+/** The candidate as a pin and its points on site, from the reel and from the research; empty without a position. */
 fun reelMapPoints(c: ReelCandidate): List<PlaceMapPoint> {
     val lat = c.lat ?: return emptyList()
     val lng = c.lng ?: return emptyList()
     return buildList {
         add(PlaceMapPoint(PLACE_POINT_ID, c.name.ifBlank { "Ort" }, lat, lng, null))
-        c.dossier?.pois.orEmpty().forEachIndexed { i, p ->
+        PlacePoints.all(c.reelPoints, c.dossier).forEachIndexed { i, p ->
             if (p.lat != 0.0 || p.lng != 0.0) add(PlaceMapPoint("poi-$i", p.name, p.lat, p.lng, PoiKinds.normalize(p.kind), p.note))
         }
     }

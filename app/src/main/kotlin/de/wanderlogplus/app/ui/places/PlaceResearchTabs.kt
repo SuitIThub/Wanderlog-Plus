@@ -138,9 +138,9 @@ private fun ScoreBar(score: Int, accent: Color) {
     }
 }
 
-/** Tab "Recherche": insider tips, hidden spots, good to know, tips, warnings and the sources. */
+/** Tab "Recherche": insider tips, hidden spots, good to know, tips, warnings, the points on site and the sources. */
 @Composable
-internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: ResearchAction?) {
+internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: ResearchAction?, points: PointActions? = null) {
     val d = saved.dossier
     Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("place-research"),
@@ -152,17 +152,15 @@ internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: Research
             "Gut zu wissen" to d?.goodToKnow.orEmpty(),
             "Tipps" to d?.tips.orEmpty(),
             "Hinweise" to d?.hints.orEmpty(),
-            "Punkte vor Ort" to d?.pois.orEmpty().map { p ->
-                poiSymbol(p.kind) + " " + p.name + " (" + de.wanderlogplus.shared.model.PoiKinds.label(p.kind) + ")" + p.note.takeIf { it.isNotBlank() }?.let { " – $it" }.orEmpty()
-            },
         ).filter { it.second.isNotEmpty() }
         val sources = d?.sources.orEmpty()
-        if (sections.isEmpty() && sources.isEmpty()) {
+        if (sections.isEmpty() && sources.isEmpty() && d?.pois.isNullOrEmpty()) {
             EmptyHint(
                 "Noch nicht recherchiert. Die KI sucht im Netz nach Geheimtipps, versteckten Ecken und allem, was man vorher wissen sollte.",
                 Modifier.padding(top = 8.dp),
             )
             action?.let { ResearchButton(it, again = false) }
+            PlacePointsSection(saved, accent, points)
             return@Column
         }
         researchedLabel(d)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -179,6 +177,7 @@ internal fun PlaceResearchTab(saved: SavedPlace, accent: Color, action: Research
                 }
             }
         }
+        PlacePointsSection(saved, accent, points)
         if (sources.isNotEmpty()) {
             val uri = LocalUriHandler.current
             SectionLabel("Quellen", color = accent)

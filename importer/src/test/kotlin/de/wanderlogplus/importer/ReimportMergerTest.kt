@@ -127,6 +127,19 @@ class ReimportMergerTest {
     }
 
     @Test
+    fun `own points of a place never clash with an import`() {
+        val s = snapshot()
+        run(s)
+        val f1 = savedFor(s, "PID_F1")
+        val points = EntityCodec.fields(SavedPlace("", points = listOf(de.wanderlogplus.shared.model.PlacePoi("Nordtor", lat = 35.0, lng = 135.0)))).getValue("points")
+        appSet(f1, "points", points)
+        val r = run(s)
+        assertEquals(points, rec(f1).value("points"))
+        assertEquals(0, r.stats.conflicts)
+        assertTrue(r.changes.isEmpty())
+    }
+
+    @Test
     fun `conflict is recorded`() {
         val s = snapshot()
         run(s)

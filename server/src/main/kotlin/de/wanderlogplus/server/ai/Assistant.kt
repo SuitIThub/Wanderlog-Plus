@@ -7,6 +7,7 @@ import de.wanderlogplus.shared.model.Place
 import de.wanderlogplus.shared.model.PlaceDossier
 import de.wanderlogplus.shared.model.PlaceStatus
 import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.model.PoiKinds
 import de.wanderlogplus.shared.model.Region
 import de.wanderlogplus.shared.model.SavedPlace
@@ -37,7 +38,12 @@ data class FoundPlace(
     val main: Boolean = true,
     /** What the post says about this place (dish, closing day, best time), short German sentences without the post's story. */
     val facts: List<String> = emptyList(),
+    /** Spots belonging to this place that the post shows or names, not located yet. */
+    val spots: List<FoundSpot> = emptyList(),
 )
+
+/** A spot of a place found in a reel (entrance, viewpoint, hidden corner, stall); [kind] is a [PoiKinds] key. */
+data class FoundSpot(val name: String, val localName: String? = null, val kind: String = PoiKinds.OTHER, val note: String = "")
 
 /** Facts kept per place found in a reel, and characters per fact. */
 const val MAX_PLACE_FACTS = 4
@@ -119,10 +125,17 @@ class Assistant(
             gehören in facts dieser Orte, nicht in tips.
             3. facts eines Orts: bis zu 4 Aussagen, die der Beitrag über genau diesen Ort macht, je ein kurzer Satz auf Deutsch,
             nur die Aussage selbst, nichts über den Beitrag, die Person oder die Geschichte drumherum.
+            4. spots eines Orts: bis zu $MAX_POIS konkrete Stellen, die zu genau diesem Ort gehören und im Beitrag gezeigt oder genannt
+            werden: ein bestimmter Eingang, Aussichtspunkt, eine versteckte Ecke, ein Stand oder Lokal auf dem Gelände, die Haltestelle.
+            Solche Stellen nicht als eigenen Ort in locations angeben, sondern beim übergeordneten Ort; nenne ihn dann mit
+            role "main", auch wenn der Beitrag nur die Stelle zeigt. Eigenständige Ziele bleiben eigene Orte.
+            Nur Stellen aus dem Beitrag, nichts aus eigenem Wissen ergänzen; ohne solche Stellen "spots": [].
             Antworte nur mit JSON: {"summary": "1 Satz auf Deutsch, worum es im Beitrag geht",
             "locations": [{"name": "üblicher Name in lateinischer Schrift", "localName": "japanischer Name oder null",
             "area": "Stadtteil/Viertel oder null", "city": "Stadt", "country": "Land", "kind": "sight|food|shopping|nightlife|other",
-            "role": "main|reference", "evidence": "kurz, woran du den Ort erkennst", "facts": ["…"]}],
+            "role": "main|reference", "evidence": "kurz, woran du den Ort erkennst", "facts": ["…"],
+            "spots": [{"name": "konkreter Name", "localName": "japanischer Name oder null", "kind": "entrance|viewpoint|hidden|station|food|parking|other",
+            "note": "kurz auf Deutsch, was es dort gibt oder wie man hinkommt"}]}],
             "tips": [{"claim": "die Aussage", "topic": "Thema in 1–3 Wörtern", "evidence": "woher (Folie 3, gesprochen, Beschreibung)"}]}
             Die Orte mit role "main" zuerst.
             Wenn kein konkreter Ort erkennbar ist: "locations": []. Ohne allgemeine Tipps: "tips": [].
@@ -142,6 +155,7 @@ class Assistant(
                 area = l.str("area"), main = l.str("role")?.lowercase() != "reference",
                 facts = (l["facts"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.trim()?.takeIf { f -> f.isNotEmpty() } }
                     .take(MAX_PLACE_FACTS).map { it.take(MAX_PLACE_FACT_CHARS) },
+                spots = parseSpots(l["spots"] as? JsonArray),
             )
         }.distinctBy { (it.name + "|" + it.city).lowercase() }.take(MAX_PLACES)
         val tips = (o["tips"] as? JsonArray).orEmpty().mapNotNull { e ->
@@ -159,12 +173,15 @@ class Assistant(
         if (hit != null) {
             say("Lage: " + (hit.address ?: "gefunden") + near?.let { (a, km) -> " · " + String.format(java.util.Locale.GERMAN, "%.1f", km) + " km bis " + a.name }.orEmpty())
         }
+        val points = locateSpots(p.spots, hit, p.name, p.city, placeFinder)
+        if (points.isNotEmpty()) say("Punkte aus dem Beitrag: ${points.count(PlacePoints::hasPosition)} von ${points.size} mit Lage")
         context.alreadySaved(p.name, hit?.lat, hit?.lng, hit?.googlePlaceId)?.let { s ->
             say("Bereits gespeichert als „${s.name}“, Recherche übersprungen")
             return ReelCandidate(
                 name = p.name, city = p.city, lat = hit?.lat, lng = hit?.lng, address = hit?.address, category = categoryOf(p.kind),
                 distanceKm = 0.0, nearestAnchor = s.name, onRoute = true, evidence = p.evidence, positionIssue = issue,
                 main = p.main, googlePlaceId = hit?.googlePlaceId, savedPlaceId = s.savedPlaceId, reelFacts = p.facts,
+                reelPoints = points,
             )
         }
         val r = if (!deep) { say("Nur zur Orientierung genannt, ohne Recherche"); null } else try {
@@ -172,6 +189,7 @@ class Assistant(
             val evidence = listOfNotNull(
                 p.area?.let { "Stadtteil: $it" }, p.evidence.ifBlank { null },
                 p.facts.takeIf { it.isNotEmpty() }?.joinToString("; ", "Laut Beitrag: "),
+                points.takeIf { it.isNotEmpty() }?.joinToString("; ", "Stellen im Beitrag: ", transform = PlacePoints::text),
             ).joinToString("; ")
             researcher.research(ResearchQuery(p.name, p.localName, p.city, p.country, p.kind, evidence, trip, hit?.googlePlaceId), config, say)
         } catch (e: AiFailed) {
@@ -202,6 +220,7 @@ class Assistant(
             main = p.main,
             googlePlaceId = hit?.googlePlaceId,
             reelFacts = p.facts,
+            reelPoints = points,
         )
     }
 
@@ -525,6 +544,35 @@ internal fun locatePois(
         }
         hit?.let { p.copy(lat = it.lat, lng = it.lng) }
     }
+}
+
+/** The spots a reel names at a place, as the model gave them. */
+internal fun parseSpots(arr: JsonArray?): List<FoundSpot> = arr.orEmpty().mapNotNull { e ->
+    val s = e as? JsonObject ?: return@mapNotNull null
+    val name = s.str("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+    FoundSpot(name.take(120), s.str("localName")?.trim()?.ifEmpty { null }, PoiKinds.normalize(s.str("kind")), s.str("note").orEmpty().trim().take(300))
+}.distinctBy { it.name.lowercase() }.take(MAX_POIS)
+
+/** A hit this close to the place is the place itself: the search did not know the spot. */
+private const val PLACE_ITSELF_KM = 0.015
+
+/**
+ * The spots of a reel with their positions near the place's own ([place]), at most [MAX_POI_KM] away. Unlike a
+ * research's related spots nothing is dropped: a spot that was not found (or only the place itself) keeps 0/0, so the
+ * app can still take it over as text.
+ */
+internal fun locateSpots(spots: List<FoundSpot>, place: GeoHit?, placeName: String, city: String?, finder: Geocoder): List<PlacePoi> = spots.map { s ->
+    val hit = place?.let { at ->
+        listOfNotNull(listOfNotNull(s.name, placeName, city).joinToString(" "), s.localName, listOfNotNull(s.name, city).joinToString(" "))
+            .distinct().firstNotNullOfOrNull { q ->
+                val h = try { finder.find(q) } catch (e: Exception) { null }
+                h?.takeIf {
+                    val km = distanceKm(at.lat, at.lng, it.lat, it.lng)
+                    km > PLACE_ITSELF_KM && km <= MAX_POI_KM && (it.googlePlaceId == null || it.googlePlaceId != at.googlePlaceId)
+                }
+            }
+    }
+    PlacePoi(s.name, s.kind, hit?.lat ?: 0.0, hit?.lng ?: 0.0, s.note)
 }
 
 /** Log line about related spots: how many came back and how many have a checked position. */

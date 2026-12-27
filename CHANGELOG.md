@@ -3,6 +3,13 @@
 Jede Version bekommt hier einen Abschnitt `## <versionName>`. Die GitHub-Action übernimmt ihn als Release-Text, und die
 App zeigt ihn beim Update an. Fehlt der Abschnitt, stehen dort die Commit-Titel seit dem letzten Release.
 
+## 0.95.0
+
+- **Punkte vor Ort aus Reels:** Zeigt ein Reel eine bestimmte Stelle an einem Ort (Eingang, Aussichtspunkt, versteckte Ecke, Stand), schlägt die Auswertung sie als „Punkt vor Ort“ vor – auch für Orte, die ihr schon gespeichert habt. Jeder Punkt lässt sich einzeln abwählen und landet erst mit „Übernehmen“ am Ort und auf seiner Karte. Findet sich keine Position, kommt der Punkt als Text in die Recherche.
+- **Eigene Punkte vor Ort:** Im Ort unter „Recherche“ und auf der großen Karte legt „Punkt hinzufügen“ (auf der Karte das Plus) selbst einen Punkt an: suchen oder lange auf die Karte drücken, dann Name, Art und Notiz. Mit dem Stift lässt er sich ändern oder löschen.
+- **Bleiben erhalten:** Eigene Punkte und Punkte aus Reels überstehen „Neu recherchieren“. Steht derselbe Punkt auch in der Recherche, erscheint er nur einmal. Auch der Chat kennt die Punkte vor Ort.
+- **Wichtig:** Für Punkte aus Reels muss der Server neu gebaut sein (`docker compose up -d --build`). Reels, die vorher ausgewertet wurden, enthalten noch keine Punkte.
+
 ## 0.94.0
 
 - **To-dos für die Reise (für euch beide):** Unter „Mehr → Reise → To-dos“ sammelt ihr, was ihr unterwegs machen wollt. Jeder Punkt lässt sich abhaken und ausklappen; darin stehen Beschreibung, Bilder und Verknüpfungen zu Orten, Tagen, Unterkünften, Zügen und Flügen. Tippt man eine Verknüpfung an, öffnet sich das Ziel. Erledigte Punkte stehen eingeklappt unter der Liste.

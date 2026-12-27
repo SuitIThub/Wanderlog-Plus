@@ -45,6 +45,8 @@ import de.wanderlogplus.app.ui.design.EmptyHint
 import de.wanderlogplus.app.ui.design.SectionLabel
 import de.wanderlogplus.app.ui.design.SurfaceCard
 import de.wanderlogplus.client.TripSnapshot
+import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.sync.AiJobInfo
 import de.wanderlogplus.shared.sync.ReelTip
 import de.wanderlogplus.shared.sync.TipVerdict
@@ -169,6 +171,15 @@ fun ReelJobScreen(
         val names = snapshot?.let { s -> s.savedPlaces.associate { it.id to (s.places[it.placeId]?.name ?: "Ort") } }.orEmpty()
         job?.tips.orEmpty().flatMap { it.placeIds }.forEach { id -> if (id !in this) put(id, names[id] ?: "Ort") }
     }
+    // Points on site from the reel (candidate to point): ticked from the start, except for places only mentioned (folded
+    // away) and points the saved place has already.
+    val pointsPicked = remember(job?.id, candidates.size) { mutableStateMapOf<Pair<Int, Int>, Boolean>() }
+    fun hasPoint(i: Int, k: Int): Boolean {
+        val saved = candidates[i].savedPlaceId?.let { id -> snapshot?.savedPlaces?.firstOrNull { it.id == id } } ?: return false
+        return saved.points.any { PlacePoints.same(it, candidates[i].reelPoints[k]) }
+    }
+    fun pointPicked(i: Int, k: Int) = !hasPoint(i, k) && (pointsPicked[i to k] ?: (candidates[i].main || candidates[i].savedPlaceId == null))
+    fun pickedPoints(i: Int) = candidates[i].reelPoints.filterIndexed { k, _ -> pointPicked(i, k) }
     val placedByHand = candidates.mapIndexedNotNull { i, c -> i.takeIf { c.positionSetByHand } }
     LaunchedEffect(placedByHand) {
         placedByHand.forEach { i ->
@@ -261,6 +272,12 @@ fun ReelJobScreen(
                                         Text("Zum Ort hinzufügen", style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
+                                if (c.reelPoints.isNotEmpty()) {
+                                    Text("Punkte vor Ort aus dem Reel", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    c.reelPoints.forEachIndexed { k, p ->
+                                        ReelPointRow(p, pointPicked(i, k), !imported, hasPoint(i, k), Modifier.testTag("reel-point-$i-$k")) { pointsPicked[i to k] = it }
+                                    }
+                                }
                                 if (c.description.isNotBlank()) Text(c.description, style = MaterialTheme.typography.bodyMedium)
                                 if (c.worthReason.isNotBlank()) Text(c.worthReason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 val note = reelNote(c, null)
@@ -313,6 +330,8 @@ fun ReelJobScreen(
                 val count = picked.count { it.value }
                 val tipCount = tipPicked.count { it.value && tips[it.key]?.let(::tipSelectable) == true } +
                     factsPicked.count { it.value && forced[it.key] != true }
+                // Points of new places come with the place; those of saved places count on their own.
+                val pointCount = candidates.indices.sumOf { if (candidates[it].savedPlaceId != null) pickedPoints(it).size else 0 }
                 if (imported) {
                     if (candidates.isNotEmpty()) {
                         Button(onClick = onOpenPlaces, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("reel-imported")) { Text("Übernommen – zu den Orten") }
@@ -323,28 +342,46 @@ fun ReelJobScreen(
                     Button(
                         onClick = {
                             onImport(
-                                candidates.indices.filter { picked[it] == true }.map { ReelPick(candidates[it], regions[it], research = forced[it] == true) },
+                                candidates.indices.filter { picked[it] == true }.map { ReelPick(candidates[it].copy(reelPoints = pickedPoints(it)), regions[it], research = forced[it] == true) },
                                 tips.keys.sorted().filter { tipPicked[it] == true }.map { tips.getValue(it) }.filter(::tipSelectable),
-                                candidates.indices.filter { factsPicked[it] == true && forced[it] != true }.map { candidates[it] },
+                                candidates.indices.filter { candidates[it].savedPlaceId != null }
+                                    .map { pickedFor(candidates[it], factsPicked[it] == true, pickedPoints(it)) }
+                                    .filter { it.reelFacts.isNotEmpty() || it.reelPoints.isNotEmpty() },
                             )
                         },
-                        enabled = count + tipCount > 0,
+                        enabled = count + tipCount + pointCount > 0,
                         modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("reel-import"),
-                    ) { Text(importLabel(count, tipCount)) }
+                    ) { Text(importLabel(count, tipCount, pointCount)) }
                 }
             }
         }
     }
 }
 
-/** "2 Orte und 1 Tipp übernehmen", "1 Ort übernehmen", "3 Tipps übernehmen". */
-fun importLabel(places: Int, tips: Int): String {
-    val p = if (places == 1) "1 Ort" else "$places Orte"
-    val t = if (tips == 1) "1 Tipp" else "$tips Tipps"
-    return when {
-        tips == 0 -> "$p übernehmen"
-        places == 0 -> "$t übernehmen"
-        else -> "$p und $t übernehmen"
+/** "2 Orte und 1 Tipp übernehmen", "1 Ort übernehmen", "1 Ort, 3 Tipps und 2 Punkte übernehmen". */
+fun importLabel(places: Int, tips: Int, points: Int = 0): String {
+    val parts = listOfNotNull(
+        (if (places == 1) "1 Ort" else "$places Orte").takeIf { places > 0 || tips + points == 0 },
+        (if (tips == 1) "1 Tipp" else "$tips Tipps").takeIf { tips > 0 },
+        (if (points == 1) "1 Punkt" else "$points Punkte").takeIf { points > 0 },
+    )
+    return (if (parts.size == 1) parts.single() else parts.dropLast(1).joinToString(", ") + " und " + parts.last()) + " übernehmen"
+}
+
+/** One point on site from the reel with its checkbox; [known]: the place has it already. */
+@Composable
+private fun ReelPointRow(p: PlacePoi, checked: Boolean, enabled: Boolean, known: Boolean, checkbox: Modifier, onCheck: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = checked, onCheckedChange = onCheck, enabled = enabled && !known, modifier = checkbox)
+        Column(Modifier.weight(1f)) {
+            Text(de.wanderlogplus.app.ui.places.poiSymbol(p.kind) + " " + de.wanderlogplus.app.ui.euroed(PlacePoints.text(p)), style = MaterialTheme.typography.bodyMedium)
+            val hint = when {
+                known -> "schon am Ort"
+                !PlacePoints.hasPosition(p) -> "Ohne Position: kommt als Text in die Recherche"
+                else -> null
+            }
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 
