@@ -1,6 +1,5 @@
 package de.wanderlogplus.shared.model
 
-import de.wanderlogplus.shared.sync.EntityType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,9 +39,14 @@ class PlacePointsTest {
     }
 
     @Test
-    fun `points are a field of their own beside the dossier`() {
-        val f = EntityCodec.fields(SavedPlace("s", "p", points = listOf(gate)))
-        assertTrue("points" in f && "dossier" in f)
-        assertEquals("SAVED_PLACE", EntityType.SAVED_PLACE.name)
+    fun `one point has one id, another position another`() {
+        assertEquals(PlacePoints.id("s", gate), PlacePoints.id("s", gate.copy(name = "nordtor", note = "x")))
+        assertEquals(4, setOf(PlacePoints.id("s", gate), PlacePoints.id("t", gate), PlacePoints.id("s", view), PlacePoints.id("s", gate.copy(lat = 35.001))).size)
+    }
+
+    @Test
+    fun `points of one place by name`() {
+        val all = listOf(PlacePoint("1", "s").with(view), PlacePoint("2", "t").with(gate), PlacePoint("3", "s").with(gate))
+        assertEquals(listOf(gate, view), PlacePoints.of("s", all).map { it.poi })
     }
 }

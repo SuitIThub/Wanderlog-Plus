@@ -71,6 +71,7 @@ class ChatTrip(
     val weather: Map<String, DayWeather> = emptyMap(),
     val guides: List<de.wanderlogplus.shared.model.Guide> = emptyList(),
     val todos: List<Todo> = emptyList(),
+    val placePoints: List<de.wanderlogplus.shared.model.PlacePoint> = emptyList(),
 ) {
     /** The trip's saved places a reel tip may go to (not dropped), with their region as city. */
     fun placeRefs(): List<PlaceRef> = saved.filter { it.status != de.wanderlogplus.shared.model.PlaceStatus.DROPPED }.mapNotNull { s ->
@@ -79,7 +80,7 @@ class ChatTrip(
     }.take(MAX_PLACE_REFS)
 
     fun withWeather(w: TripWeather): ChatTrip =
-        ChatTrip(trip, regions, places, saved, stays, days, dayItems, flights, trains, w.days.associateBy { it.date }, guides, todos)
+        ChatTrip(trip, regions, places, saved, stays, days, dayItems, flights, trains, w.days.associateBy { it.date }, guides, todos, placePoints)
 
     val regionsById = regions.associateBy { it.id }
     val savedById = saved.associateBy { it.id }
@@ -163,6 +164,7 @@ class ChatTrip(
                 trains = live(EntityType.TRAIN) { EntityCodec.decode<Train>(it) },
                 guides = live(EntityType.GUIDE) { EntityCodec.decode<de.wanderlogplus.shared.model.Guide>(it) },
                 todos = live(EntityType.TODO) { EntityCodec.decode<Todo>(it) },
+                placePoints = live(EntityType.PLACE_POINT) { EntityCodec.decode<de.wanderlogplus.shared.model.PlacePoint>(it) },
             )
         }
     }
@@ -624,7 +626,7 @@ object ChatContextText {
         if (s.tags.isNotEmpty()) append("Tags: ").append(s.tags.joinToString(", ")).append('\n')
         reservationText(s)?.let { append(it).append('\n') }
         s.worth?.let { append("Einschätzung: ").append(it.name).append(s.worthReason.takeIf { r -> r.isNotBlank() }?.let { r -> " – $r" } ?: "").append('\n') }
-        de.wanderlogplus.shared.model.PlacePoints.all(s.points, s.dossier).takeIf { it.isNotEmpty() }?.let { pts ->
+        de.wanderlogplus.shared.model.PlacePoints.all(de.wanderlogplus.shared.model.PlacePoints.of(s.id, t.placePoints).map { it.poi }, s.dossier).takeIf { it.isNotEmpty() }?.let { pts ->
             append("Punkte vor Ort: ").append(pts.joinToString(" | ", transform = de.wanderlogplus.shared.model.PlacePoints::text)).append('\n')
         }
         s.dossier?.let { d ->

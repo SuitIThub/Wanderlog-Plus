@@ -9,8 +9,10 @@ Aussichtspunkt, Stand), soll sie als Punkt vor Ort übernommen werden können. A
 
 ## Ansätze
 
-- **Eigenes Feld `SavedPlace.points` (gewählt):** getrennt von der Recherche (`dossier.pois`). Eine Recherche schreibt
-  das ganze Dossier neu und läuft Minuten; was inzwischen angelegt wurde, bleibt so unberührt.
+- **Eigener Datensatz je Punkt, `PLACE_POINT` (gewählt):** getrennt von der Recherche (`dossier.pois`), die das ganze
+  Dossier neu schreibt. Legen beide Handys gleichzeitig Punkte an, bleiben alle. Die Id folgt aus Ort, Name und Lage:
+  derselbe Reel-Punkt auf beiden Handys ist einer.
+- Eine Liste als Feld am Ort: einfacher, aber beim Abgleich gewinnt eine der beiden Listen, der Rest geht still verloren.
 - In `dossier.pois` mit Herkunft-Markierung: ein Feld weniger, aber jede Stelle, die ein Dossier schreibt, müsste
   mischen, und gleichzeitige Änderungen gingen verloren.
 
@@ -26,5 +28,7 @@ Aussichtspunkt, Stand), soll sie als Punkt vor Ort übernommen werden können. A
 
 ## Grenzen
 
-- Legen beide Handys offline am selben Ort Punkte an, gewinnt beim Abgleich die spätere Liste (wie bei Tags und Links).
+- Ändern beide denselben Wert desselben Punkts, gewinnt die spätere Änderung.
+- Neuer Datentyp: erst der Server, dann die App. Ältere Apps überspringen ihn; nach dem Update liest `SyncEngine` einmal
+  alles neu (`SyncStateStore.pulledTypes`), weil der Lesezeiger an den übersprungenen Datensätzen schon vorbei ist.
 - Ältere Auswertungen enthalten keine Punkte.

@@ -10,6 +10,9 @@ import de.wanderlogplus.shared.model.Endpoint
 import de.wanderlogplus.shared.model.Flight
 import de.wanderlogplus.shared.model.Train
 import de.wanderlogplus.shared.model.Ids
+import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoint
+import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.model.PlaceStatus
 import de.wanderlogplus.shared.model.GuideTarget
 import de.wanderlogplus.shared.model.GuideTargetType
@@ -670,7 +673,7 @@ class LocalEditor(
     }
 
     /**
-     * Deletes a saved place from the collection, with its program items on every day (unless another saved place of
+     * Deletes a saved place from the collection, with its own points and its program items on every day (unless another saved place of
      * the same place still exists, e.g. a duplicate). Returns how many program items went with it.
      */
     fun deleteSavedPlace(snapshot: TripSnapshot, savedPlaceId: String): Int {
@@ -680,9 +683,26 @@ class LocalEditor(
         tx.run {
             write(EntityType.SAVED_PLACE, saved.id, mapOf("deleted" to JsonPrimitive(true)))
             items.forEach { write(EntityType.DAY_ITEM, it.id, mapOf("deleted" to JsonPrimitive(true))) }
+            snapshot.pointsFor(saved.id).forEach { write(EntityType.PLACE_POINT, it.id, mapOf("deleted" to JsonPrimitive(true))) }
         }
         onChange()
         return items.size
+    }
+
+    /** Adds own points on site to a saved place; [existing] are the points of all places (their ids are never reused). */
+    fun addPoints(savedPlaceId: String, points: List<PlacePoi>, existing: List<PlacePoint> = emptyList()) {
+        if (points.isEmpty()) return
+        val byId = existing.associateBy { it.id }
+        tx.run {
+            points.forEach { p ->
+                val id = PlacePoints.id(savedPlaceId, p)
+                val there = byId[id]
+                // The id's point may have been renamed or changed since: then this one is another point.
+                val free = if (there == null || PlacePoints.id(savedPlaceId, there.poi) == id) id else Ids.newId()
+                writeNew(EntityType.PLACE_POINT, free, EntityCodec.fields(PlacePoint(free, savedPlaceId).with(p)))
+            }
+        }
+        onChange()
     }
 
     /** Adds [todo] after the open ones ([id] fixed for a chat card, so both phones add the same one). Returns its id. */

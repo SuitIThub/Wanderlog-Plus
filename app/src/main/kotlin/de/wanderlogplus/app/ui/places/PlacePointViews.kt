@@ -37,17 +37,18 @@ import de.wanderlogplus.app.ui.trip.PlaceSearchScreen
 import de.wanderlogplus.client.GeoPlace
 import de.wanderlogplus.client.TripSnapshot
 import de.wanderlogplus.shared.model.PlaceCategory
+import de.wanderlogplus.shared.model.PlaceDossier
 import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoint
 import de.wanderlogplus.shared.model.PlacePoints
 import de.wanderlogplus.shared.model.PoiKinds
-import de.wanderlogplus.shared.model.SavedPlace
 
 /** Place search to add a point on site to a saved place. */
 const val PLACE_POINT_ROUTE = "orte/place/{savedPlaceId}/punkt"
 fun placePointRoute(savedPlaceId: String) = "orte/place/${android.net.Uri.encode(savedPlaceId)}/punkt"
 
 /** Own points on site: [onAdd] opens the search (null hides the button), [onChange] replaces a point (null: deletes it). */
-data class PointActions(val onAdd: (() -> Unit)?, val onChange: (old: PlacePoi, new: PlacePoi?) -> Unit)
+data class PointActions(val onAdd: (() -> Unit)?, val onChange: (old: PlacePoint, new: PlacePoi?) -> Unit)
 
 /** The kind a searched place most likely is as a point; changeable before saving. */
 fun pointKindOf(p: GeoPlace): String = when {
@@ -74,17 +75,17 @@ private fun pointLine(p: PlacePoi) =
  * "Punkt hinzufügen". Shows nothing when there is neither a point nor a way to add one.
  */
 @Composable
-internal fun PlacePointsSection(saved: SavedPlace, accent: Color, actions: PointActions?) {
-    val researched = remember(saved.points, saved.dossier) { PlacePoints.researched(saved.points, saved.dossier) }
-    if (saved.points.isEmpty() && researched.isEmpty() && actions?.onAdd == null) return
-    var editing by remember(saved.id) { mutableStateOf<PlacePoi?>(null) }
+internal fun PlacePointsSection(own: List<PlacePoint>, dossier: PlaceDossier?, accent: Color, actions: PointActions?) {
+    val researched = remember(own, dossier) { PlacePoints.researched(own.map { it.poi }, dossier) }
+    if (own.isEmpty() && researched.isEmpty() && actions?.onAdd == null) return
+    var editing by remember { mutableStateOf<PlacePoint?>(null) }
     SectionLabel("Punkte vor Ort", color = accent)
-    if (saved.points.isNotEmpty() || researched.isNotEmpty()) {
+    if (own.isNotEmpty() || researched.isNotEmpty()) {
         SurfaceCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                saved.points.forEachIndexed { i, p ->
+                own.forEachIndexed { i, p ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PointLine(p, accent, Modifier.weight(1f))
+                        PointLine(p.poi, accent, Modifier.weight(1f))
                         if (actions != null) {
                             IconButton(onClick = { editing = p }, modifier = Modifier.testTag("point-edit-$i")) {
                                 Icon(Icons.Filled.Edit, contentDescription = "„${p.name}“ bearbeiten", modifier = Modifier.size(18.dp))
@@ -104,8 +105,8 @@ internal fun PlacePointsSection(saved: SavedPlace, accent: Color, actions: Point
     }
     editing?.let { p ->
         PointSheet(
-            "Punkt bearbeiten", p,
-            onSave = { new -> editing = null; if (new != p) actions?.onChange?.invoke(p, new) },
+            "Punkt bearbeiten", p.poi,
+            onSave = { new -> editing = null; if (new != p.poi) actions?.onChange?.invoke(p, new) },
             onDismiss = { editing = null },
             onDelete = { editing = null; actions?.onChange?.invoke(p, null) },
         )

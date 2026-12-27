@@ -8,6 +8,7 @@ import de.wanderlogplus.server.SqliteStore
 import de.wanderlogplus.server.SyncService
 import de.wanderlogplus.server.TripSource
 import de.wanderlogplus.server.module
+import de.wanderlogplus.shared.model.PlacePoi
 import de.wanderlogplus.shared.model.SavedPlace
 import de.wanderlogplus.shared.sync.EntityType
 import de.wanderlogplus.shared.sync.Hlc
@@ -114,6 +115,48 @@ class SyncEngineServerTest {
         sync(b)
         assertEquals("A edited", a.snapshot().savedPlaces.first { it.id == id }.note)
         assertEquals("A edited", b.snapshot().savedPlaces.first { it.id == id }.note)
+    }
+
+    @Test fun pointsAddedOfflineOnBothPhonesAllStay() = withServer("s1") {
+        val a = Device("dev-aaaaaaaaaaaa", tokenA)
+        val b = Device("dev-bbbbbbbbbbbb", tokenB)
+        api(a).triggerImport()
+        sync(a)
+        sync(b)
+        val id = a.savedPlace(oldNote).id
+        val both = PlacePoi("Haupttor", lat = 35.0, lng = 135.0)
+        a.editor.addPoints(id, listOf(PlacePoi("Nordtor", lat = 35.1, lng = 135.0), both))
+        b.editor.addPoints(id, listOf(PlacePoi("Teestand", lat = 35.2, lng = 135.0), both))
+        sync(a)
+        sync(b)
+        sync(a)
+        listOf(a, b).forEach { d -> assertEquals(listOf("Haupttor", "Nordtor", "Teestand"), d.snapshot().pointsFor(id).map { it.name }) }
+        // Different changes to one point both stay.
+        val p = a.snapshot().pointsFor(id).first()
+        a.editor.set(EntityType.PLACE_POINT, p.id, mapOf("note" to JsonPrimitive("voll")))
+        b.editor.set(EntityType.PLACE_POINT, p.id, mapOf("name" to JsonPrimitive("Altes Haupttor")))
+        sync(a)
+        sync(b)
+        sync(a)
+        listOf(a, b).forEach { d -> assertEquals("voll", d.snapshot().pointsFor(id).single { it.name == "Altes Haupttor" }.note) }
+    }
+
+    /** An app that did not know the type skipped the record and went past it; the updated app reads it after all. */
+    @Test fun anUpdateReadsRecordsTheOldAppSkipped() = withServer("s1") {
+        val a = Device("dev-aaaaaaaaaaaa", tokenA)
+        val b = Device("dev-bbbbbbbbbbbb", tokenB)
+        a.editor.addPoints("s", listOf(PlacePoi("Nordtor")))
+        sync(a)
+        b.state.epoch = a.state.epoch
+        b.state.since = a.state.since
+        b.state.pulledTypes = "TRIP,PLACE"
+        b.editor.set(EntityType.NOTE, "n", mapOf("title" to JsonPrimitive("offline")))
+        sync(b)
+        assertEquals(listOf("Nordtor"), b.snapshot().placePoints.map { it.name })
+        assertEquals(0, b.outbox.size())
+        assertEquals(0, sync(b).pulled) // once only
+        sync(a)
+        assertEquals(1, a.snapshot().notes.count { it.title == "offline" })
     }
 
     @Test fun resetLocalCursorRepushes() = withServer("s1") {

@@ -1,6 +1,7 @@
 package de.wanderlogplus.client
 
 import de.wanderlogplus.shared.sync.EntityStore
+import de.wanderlogplus.shared.sync.EntityType
 import de.wanderlogplus.shared.sync.FieldChange
 import de.wanderlogplus.shared.sync.Hlc
 import de.wanderlogplus.shared.sync.HlcClock
@@ -49,6 +50,12 @@ class SyncEngine(
             else if (known != health.epoch) {
                 resetCursorAndOutbox()
                 state.epoch = health.epoch
+            }
+            // An older app version skipped records of types it did not know, and its cursor went past them: read
+            // everything once more after an update that knows more types (records already there change nothing).
+            if (state.pulledTypes != KNOWN_TYPES) {
+                state.since = 0
+                state.pulledTypes = KNOWN_TYPES
             }
             val counts = Counts()
             try {
@@ -177,6 +184,7 @@ class SyncEngine(
     }
 
     private companion object {
+        val KNOWN_TYPES = EntityType.entries.map { it.name }.sorted().joinToString(",")
         const val BLOCK = 500
         const val RESET_DRAIN = 1000
         val REJECT_CODES = setOf("invalid_change", "invalid_hlc", "reserved_field", "reserved_node")

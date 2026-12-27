@@ -16,6 +16,7 @@ import de.wanderlogplus.app.ui.WanderlogPlusTheme
 import de.wanderlogplus.app.ui.reels.ReelJobScreen
 import de.wanderlogplus.shared.model.PlaceDossier
 import de.wanderlogplus.shared.model.PlacePoi
+import de.wanderlogplus.shared.model.PlacePoint
 import de.wanderlogplus.shared.model.PoiKinds
 import de.wanderlogplus.shared.sync.AiJobInfo
 import de.wanderlogplus.shared.sync.ReelCandidate
@@ -37,7 +38,7 @@ class PlacePointsScreenshotTest {
     private val gate = PlacePoi("Nordtor", PoiKinds.ENTRANCE, 35.022, 135.782, "Weniger Andrang")
     private val trip = Fixtures.trip().let { s ->
         val dossier = PlaceDossier(goodToKnow = listOf("Montags geschlossen."), pois = listOf(gate), researchedAt = 1_790_000_000_000)
-        s.copy(savedPlaces = s.savedPlaces.map { if (it.id == "s-tempel") it.copy(points = listOf(own), dossier = dossier) else it })
+        s.copy(savedPlaces = s.savedPlaces.map { if (it.id == "s-tempel") it.copy(dossier = dossier) else it }, placePoints = listOf(PlacePoint("pt", "s-tempel").with(own)))
     }
 
     private fun show(dark: Boolean, content: @Composable () -> Unit) = rule.setContent {

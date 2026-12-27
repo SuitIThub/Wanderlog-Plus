@@ -158,7 +158,7 @@ fun PlaceMapScreen(
     val place = saved?.let { snapshot.places[it.placeId] }
     val region = saved?.regionId?.let { id -> snapshot.regions.firstOrNull { it.id == id } }
     val accent = region?.let { regionColor(it.color) } ?: MaterialTheme.colorScheme.primary
-    val points = remember(place, saved?.dossier, saved?.points) { placeMapPoints(place, saved?.dossier, saved?.points.orEmpty()) }
+    val points = remember(place, saved?.dossier, snapshot.placePoints) { placeMapPoints(place, saved?.dossier, snapshot.pointsFor(savedPlaceId).map { it.poi }) }
     var focus by rememberSaveable(savedPlaceId) { mutableStateOf<String?>(null) }
     // Folded at first: the map gets the room; the bar above shows how many points there are.
     var listOpen by rememberSaveable(savedPlaceId) { mutableStateOf(false) }
